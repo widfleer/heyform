@@ -1,0 +1,16 @@
+[index] 0 submissions seeded in 0 ms, index size 0.0 MiB
+  20 at once: 20/20 · 20/20 · 20/20 (p50 495/309/526 ms, errors [{},{},{}])
+  50 at once: 48/50 · 41/50 · 48/50 (p50 981/1181/1312 ms, errors [{"Internal server error":2},{"Internal server error":9},{"Internal server error":2}])
+  100 at once: 99/100 · 45/100 · 75/100 (p50 1333/1417/1018 ms, errors [{"Internal server error":1},{"Internal server error":55},{"Internal server error":25}])
+[index] 10000 submissions seeded in 370 ms, index size 0.1 MiB
+  count (scan): 48.9 ms, 10000 docs / 10000 keys examined, formId_1
+  count (elemMatch): 2.0 ms, 100 docs / 100 keys examined, formId_1_answers.id_1_answers.value.value_1
+  20 at once: 20/20 · 20/20 · 20/20 (p50 1064/517/508 ms, errors [{},{},{}])
+  50 at once: 41/50 · 42/50 · 41/50 (p50 1157/1089/1140 ms, errors [{"Internal server error":9},{"Internal server error":8},{"Internal server error":9}])
+  100 at once: 53/100 · 78/100 · 57/100 (p50 1540/1057/1064 ms, errors [{"Internal server error":47},{"Internal server error":22},{"Internal server error":43}])
+[index] 100000 submissions seeded in 2879 ms, index size 0.6 MiB
+  count (scan): 423.9 ms, 100000 docs / 100000 keys examined, formId_1
+  count (elemMatch): 1.4 ms, 100 docs / 100 keys examined, formId_1_answers.id_1_answers.value.value_1
+  20 at once: 17/20 · 20/20 · 20/20 (p50 2816/5081/512 ms, errors [{"Internal server error":3},{},{}])
+  50 at once: 41/50 · 50/50 · 41/50 (p50 1155/1151/1148 ms, errors [{"Internal server error":9},{},{"Internal server error":9}])
+  100 at once: 67/100 · 67/100 · 69/100 (p50 1084/1254/1353 ms, errors [{"Internal server error":33},{"Internal server error":33},{"Internal server error":31}])

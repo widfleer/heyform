@@ -23,6 +23,7 @@ export interface FormSettings {
   published?: boolean
   allowArchive?: boolean
   filterSpam?: boolean
+  generatePseudonymId?: boolean
   password?: string
   requirePassword?: boolean
   // Move to "Thank You" settings
@@ -35,7 +36,15 @@ export interface FormSettings {
   enableIpLimit?: boolean
   ipLimitCount?: number
   ipLimitTime?: number
+  displayIpAddress?: boolean
   enableProgress?: boolean
+
+  // Email notification
+  enableEmailNotification?: boolean
+  notificationRecipients?: string[]
+  notificationReplyToRespondent?: boolean
+  notificationSubjectRespondent?: boolean
+  notificationSkipOwner?: boolean
 
   // Translation
   locale?: string
@@ -77,6 +86,9 @@ export interface Choice {
   // Quiz
   score?: number
   isExpected?: boolean
+
+  // Maximum number of responses for this choice, empty means unlimited
+  limit?: number
 }
 
 export interface Column {
@@ -111,6 +123,8 @@ export interface Property {
 
   // Choice
   allowOther?: boolean
+  // Lets a respondent choose "Other" without typing anything. Text is required when unset.
+  allowBlankOther?: boolean
   allowMultiple?: boolean
   choices?: Choice[]
   randomize?: boolean
@@ -165,6 +179,8 @@ export interface Property {
   redirectUrl?: string
   redirectOnCompletion?: boolean
   redirectDelay?: number
+  // Responses that reach this ending are not saved
+  discardSubmission?: boolean
 }
 
 export interface Validation {
@@ -258,10 +274,8 @@ export interface FormModel {
   suspended?: boolean
   status: FormStatusEnum
   draft?: boolean
-  integrations: {
-    googleanalytics: string
-    facebookpixel: string
-  }
+  // What each active page app needs on the form page, keyed by app id
+  integrations?: Record<string, Record<string, string>>
   updatedAt: number
 }
 
@@ -302,6 +316,8 @@ export interface ServerSidePaymentValue {
   currency: string
   applicationFeeAmount: number
   clientSecret: string
+  // The PaymentIntent created for this answer, until the webhook confirms it
+  pendingPaymentIntentId?: string
   // Save from webhook
   paymentIntentId: string
   billingDetails: {

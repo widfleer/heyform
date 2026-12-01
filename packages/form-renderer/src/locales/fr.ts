@@ -46,6 +46,7 @@ export default {
   'Start date is not valid': "La date de début n'est pas valide",
   'End date is not valid': "La date de fin n'est pas valide",
   'End date must be after start date': 'La date de fin doit être après la date de début',
+  'Response ID': 'Identifiant de réponse',
   'Thank you!': 'Merci!',
   'Thanks for completing this form. Now create your own form.':
     "Merci d'avoir rempli ce formulaire. Créez maintenant votre propre formulaire.",
@@ -67,7 +68,7 @@ export default {
   'Name on card': 'Nom sur la carte',
   'Card number': 'Numéro de carte',
   'Expiry date': "Date d'expiration",
-  '{{number}}% answered': '{{number}}% répondu',
+  '{{number}}% completed': '{{number}}% terminé',
   'Please enter a valid mobile phone number':
     'Veuillez entrer un numéro de téléphone mobile valide',
   'Please enter a valid email address': 'Veuillez entrer une adresse e-mail valide',

@@ -35,6 +35,10 @@
     "pt-br": {
       "original": "Português (Brasil)",
       "translated": "Brazilian Portuguese"
+    },
+    "es": {
+      "original": "Español",
+      "translated": "Spanish"
     }
   },
   "timezones": {
@@ -655,6 +659,20 @@
         "next": "Next"
       }
     },
+    "connectedAccounts": {
+      "title": "Connected accounts",
+      "description": "Accounts connected for integrations. Everyone in the workspace can use them on any form.",
+      "empty": "No accounts are connected yet. Connect one from a form’s integrations.",
+      "connectedBy": "Connected by {{name}}",
+      "active": "Connected",
+      "needsReconnect": "Needs reconnecting",
+      "forms_one": "Used by {{count}} form: {{names}}",
+      "forms_other": "Used by {{count}} forms: {{names}}",
+      "unused": "Not used by any form",
+      "disconnect": "Disconnect",
+      "disconnectHeadline": "Disconnect {{account}}?",
+      "disconnectDescription": "HeyForm will stop using this account and ask {{provider}} to revoke its access. Integrations using it will pause, and their submissions will wait until someone picks another account or connects this one again."
+    },
     "exportData": {
       "title": "Export Data",
       "description": "Get an email with all your forms, settings in one file.",
@@ -799,6 +817,10 @@
     },
     "template": {
       "headline": "Templates",
+      "emptyHeadline": "No templates available",
+      "emptyDescription": "You can import a form from JSON or go back to create one from scratch.",
+      "loadError": "Unable to load templates. Please reopen this window to try again.",
+      "importJson": "Import from JSON",
       "categories": [
         "Survey",
         "Lead Generation",
@@ -880,7 +902,8 @@
         "submission_other": "{{count}} submissions",
         "submission2_zero": "No submissions yet · {{average}} average",
         "submission2_one": "{{count}} submission · {{average}} average",
-        "submission2_other": "{{count}} submissions · {{average}} average"
+        "submission2_other": "{{count}} submissions · {{average}} average",
+        "noOtherText": "Everyone who chose “Other” left it blank."
       }
     },
     "customReport": {
@@ -904,6 +927,7 @@
       "subHeadline": "Share the form online to reach a wider audience.",
       "inbox": "Inbox",
       "spam": "Spam",
+      "archive": "Archive",
       "view": "View",
       "downloadCSV": "Download CSV",
       "maximize": "Maximize table",
@@ -1101,12 +1125,60 @@
           "headline": "Database"
         }
       },
+      "auth": {
+        "apiKey": "API key",
+        "apiKeySaved": "A key is saved ({{hint}}). Leave this blank to keep it.",
+        "connectDescription": "Connect your {{name}} account so HeyForm can send submissions to it.",
+        "connectAccount": "Connect {{name}} account",
+        "reconnect": "Reconnect",
+        "reconnectAccount": "Reconnect {{name}} account",
+        "needsReconnect": "Your {{name}} account needs reconnecting. Deliveries are paused until then.",
+        "accessDenied": "Access to your {{name}} account wasn't granted.",
+        "connectFailed": "Couldn't connect your {{name}} account. Please try again.",
+        "account": "Account",
+        "accountLabel": "{{email}} (connected by {{name}})",
+        "accountNeedsReconnect": "{{label}} · needs reconnecting",
+        "accountMissingAccess": "{{label}} · doesn't allow {{app}} yet",
+        "connectAnother": "Connect another {{name}} account",
+        "accountShared": "Accounts are shared with everyone in this workspace.",
+        "accountsFailed": "Couldn't load the workspace's accounts."
+      },
+      "records": {
+        "title": "Recent deliveries",
+        "empty": "No submissions have been sent yet.",
+        "succeeded": "Delivered",
+        "failed": "Failed",
+        "retrying": "Retrying",
+        "attempt": "Attempt {{attempt}} of {{maxAttempts}}",
+        "waiting": "Waiting",
+        "waitingCount_one": "{{count}} submission is waiting to be sent.",
+        "waitingCount_other": "{{count}} submissions are waiting to be sent."
+      },
       "apps": {
         "webhook": {
           "description": "With webhooks integration, you can send every submission straight to any URL as soon as it's submitted.",
           "settings": {
             "endpointUrl": {
               "label": "Endpoint URL"
+            }
+          }
+        },
+        "googlesheets": {
+          "description": "Adds a row to a Google Sheets spreadsheet for every submission, with a column for each question.",
+          "settings": {
+            "createSpreadsheet": {
+              "label": "Create a new spreadsheet",
+              "description": "When you save, a spreadsheet named after this form is created in the connected Google account."
+            },
+            "spreadsheet": {
+              "label": "Spreadsheet URL",
+              "description": "The URL or ID of a spreadsheet the connected account can edit.",
+              "placeholder": "https://docs.google.com/spreadsheets/d/…"
+            },
+            "sheet": {
+              "label": "Tab",
+              "description": "Row 1 holds the column headers; HeyForm adds one for each new question.",
+              "placeholder": "First tab"
             }
           }
         }
@@ -1198,6 +1270,11 @@
           "placeholder": "Enter the redirect URL here, e.g., https://example.com",
           "invalidUrl": "The redirect URL is not valid"
         },
+        "pseudonymId": {
+          "headline": "Pseudonym IDs",
+          "subHeadline": "Generate a unique response ID and show it after submission.",
+          "column": "Response ID"
+        },
         "progressBar": {
           "headline": "Progress bar",
           "subHeadline": "You can easily let respondents know how close they are to completing your form."
@@ -1241,6 +1318,10 @@
           "times": "times",
           "inEvery": "in every"
         },
+        "displayIpAddress": {
+          "headline": "Show respondents' IP addresses",
+          "subHeadline": "Show each respondent's IP address in the submissions table, CSV exports and webhooks."
+        },
         "quotaLimit": {
           "headline": "Limit the number of submissions",
           "subHeadline": "This allows you to set a specific total number of submissions allowed for your form.",
@@ -1274,6 +1355,25 @@
         "respondent": {
           "headline": "Respondent email notifications",
           "subHeadline": "Send a customized text email to respondents after form submission."
+        },
+        "recipients": {
+          "headline": "Additional recipients",
+          "subHeadline": "Also email submissions to these addresses, even if they have no HeyForm account. One address per line, up to {{max}}.",
+          "placeholder": "name@example.com",
+          "invalid": "{{email}} is not a valid email address",
+          "tooMany": "Add at most {{max}} recipients"
+        },
+        "replyToRespondent": {
+          "headline": "Reply to the respondent",
+          "subHeadline": "Replies to the notification email go to the address the respondent entered in their first valid email answer."
+        },
+        "subjectRespondent": {
+          "headline": "Respondent in the subject",
+          "subHeadline": "Append the respondent's name (first full name or short text answer) to the email subject."
+        },
+        "skipOwner": {
+          "headline": "Don't email me",
+          "subHeadline": "Skip your own copy when additional recipients are set. You still get the email if there are none."
         }
       },
       "protection": {
@@ -1325,6 +1425,7 @@
         "website": "Website",
         "inputTable": "Input table",
         "submitDate": "Submit date",
+        "ipAddress": "IP address",
         "hiddenFields": "Hidden fields",
         "contactInfo": "Contact info",
         "choices": "Choices",
@@ -1347,6 +1448,10 @@
       "sidebar": {
         "questions": "Questions",
         "addQuestion": "Add question",
+        "collapseQuestions": "Collapse questions",
+        "expandQuestions": "Expand questions",
+        "hideSettings": "Hide settings panel",
+        "showSettings": "Show settings panel",
         "endings": "Endings",
         "addEndingTip": "Add a new ending. You can create multiple endings and implement logic to determine which one people will see."
       },
@@ -1369,6 +1474,7 @@
         "multipleSelection": "Multiple selection",
         "randomize": "Randomize",
         "allowOther": "\"Other\" option",
+        "requireOtherText": "Require text for \"Other\"",
         "total": "Total",
         "labels": "Labels",
         "leftLabel": "Left label",
@@ -1377,6 +1483,9 @@
         "defaultCountry": "Default country",
         "buttonText": "Button text",
         "redirect": "Redirect on completion",
+        "discardSubmission": "Don't save responses",
+        "discardSubmissionDescription": "Responses that end here aren't saved. Notifications, webhooks and integrations don't run, and they don't count towards the response limit.",
+        "discardSubmissionFirstEnding": "This is the first ending, so any route that doesn't jump to another ending also stops here and isn't saved.",
         "shape": "Shape",
         "star": "Star",
         "heart": "Heart",
@@ -1419,7 +1528,12 @@
             "letter": "Letter",
             "number": "Number"
           },
-          "verticalAlignment": "Vertical alignment"
+          "verticalAlignment": "Vertical alignment",
+          "limit": {
+            "title": "Response limit per option",
+            "description": "Leave empty for no limit. Once an option has reached its limit, new submissions can no longer choose it.",
+            "option": "Option {{index}}"
+          }
         }
       },
       "design": {
@@ -1513,8 +1627,8 @@
         },
         "branching": {
           "label": "Branch by answer",
-          "description": "Send each answer to its own question. Every option needs a destination, and the question will be made required.",
-          "incompatible": "Turn off multiple selection and “Other” to branch by answer.",
+          "description": "Send each answer to its own question. Every answer needs a destination, and the question will be made required.",
+          "incompatible": "Turn off multiple selection to branch by answer.",
           "destinationPlaceholder": "Choose a destination",
           "destinationRequired": "Choose where this answer goes",
           "untitledOption": "Option {{index}}",
@@ -1523,7 +1637,7 @@
           "incomplete": "Some answers don’t have a destination",
           "requiredLocked": "Required while this question branches by answer",
           "settingLocked": "Unavailable while this question branches by answer",
-          "publishError": "“{{title}}” branches by answer, so it must be required, single-select without “Other”, and every option needs a destination. Open its logic to finish setting it up."
+          "publishError": "“{{title}}” branches by answer, so it must be required, single-select, and every answer needs a destination. Open its logic to finish setting it up."
         }
       },
       "preview": {
@@ -1556,6 +1670,7 @@
       "subHeadline": "Gravatar is used by default as your HeyForm avatar, you can upload your custom avatar here."
     },
     "name": "Your name",
+    "managedBy": "Managed by {{provider}}. Changes there show up the next time you sign in.",
     "email": {
       "headline": "Email address",
       "subHeadline": "We will send you an email with a 6-digit verification code.",

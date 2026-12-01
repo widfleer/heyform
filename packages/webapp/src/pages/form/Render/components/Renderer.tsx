@@ -15,12 +15,14 @@ import { FC, useEffect, useRef, useState } from 'react'
 
 import { EndpointService } from '../service/endpoint'
 import { recaptchaToken } from '../utils/captcha'
+import { loadPageApps, trackPageApps } from '../utils/page-apps'
 import { isStripeEnabled } from '../utils/payment'
 import { Uploader } from '../utils/uploader'
 import { helper } from '@heyform-inc/utils'
 
 import { GOOGLE_RECAPTCHA_KEY } from '@/consts/env'
 
+import { Loader } from './Loader'
 import { PasswordCheck } from './PasswordCheck'
 
 interface RendererProps {
@@ -36,6 +38,36 @@ export const Renderer: FC<RendererProps> = ({ form, query, locale, contactId }) 
   const openTokenRef = useRef<string>('')
   const passwordTokenRef = useRef<string>('')
   const [isPasswordChecked, setIsPasswordChecked] = useState(false)
+
+  const stripeEnabled = isStripeEnabled(form)
+  const [stripeReady, setStripeReady] = useState(() => typeof (window as Any).Stripe === 'function')
+  const [stripeError, setStripeError] = useState<Error>()
+
+  useEffect(() => {
+    if (!stripeEnabled || typeof (window as Any).Stripe === 'function') {
+      setStripeReady(true)
+      return
+    }
+
+    let cancelled = false
+    setStripeReady(false)
+    setStripeError(undefined)
+
+    loadExternalScript('stripe-sdk', 'https://js.stripe.com/v3/')
+      .then(() => {
+        if (typeof (window as Any).Stripe !== 'function') {
+          throw new Error('Stripe failed to initialize')
+        }
+        if (!cancelled) setStripeReady(true)
+      })
+      .catch(error => {
+        if (!cancelled) setStripeError(error)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [stripeEnabled])
 
   function loadExternalScript(id: string, src: string): Promise<void> {
     return new Promise((resolve, reject) => {
@@ -123,8 +155,11 @@ export const Renderer: FC<RendererProps> = ({ form, query, locale, contactId }) 
     }
   }
 
+  const pageAppContext = { formId: form.id, formName: form.name }
+
   async function openForm() {
     sendMessageToParent('FORM_OPENED')
+    trackPageApps(form.integrations, 'FORM_OPENED', pageAppContext)
     openTokenRef.current = await EndpointService.openForm(form.id)
   }
 
@@ -157,7 +192,7 @@ export const Renderer: FC<RendererProps> = ({ form, query, locale, contactId }) 
         })
         .filter(Boolean) as HiddenFieldAnswer[]
 
-      const { clientSecret } = await EndpointService.completeSubmission({
+      const { clientSecret, pseudonymId } = await EndpointService.completeSubmission({
         formId: form.id,
         contactId,
         answers: {
@@ -189,6 +224,12 @@ export const Renderer: FC<RendererProps> = ({ form, query, locale, contactId }) 
       }
 
       sendMessageToParent('FORM_SUBMITTED')
+
+      if (!partialSubmission) {
+        trackPageApps(form.integrations, 'FORM_SUBMITTED', pageAppContext)
+      }
+
+      return { pseudonymId }
     } catch (err: Any) {
       /**
        * Throw error to let Renderer knows that there was an error.
@@ -206,6 +247,7 @@ export const Renderer: FC<RendererProps> = ({ form, query, locale, contactId }) 
     sendMessageToParent('FORM_LOADED')
 
     if (!form.suspended && form.settings?.active) {
+      loadPageApps(form.integrations, pageAppContext)
       openForm()
       initCaptcha().catch(console.error)
     }
@@ -215,6 +257,14 @@ export const Renderer: FC<RendererProps> = ({ form, query, locale, contactId }) 
     return <PasswordCheck form={form} onFinish={handlePasswordFinish} />
   }
 
+  if (stripeEnabled && stripeError) {
+    throw stripeError
+  }
+
+  if (stripeEnabled && (!stripeReady || typeof (window as Any).Stripe !== 'function')) {
+    return <Loader />
+  }
+
   const theme = getTheme(form.themeSettings?.theme)
   const fontURL = getWebFontURL(theme.fontFamily)
 
@@ -222,8 +272,6 @@ export const Renderer: FC<RendererProps> = ({ form, query, locale, contactId }) 
     <>
       {helper.isValid(fontURL) && <link href={fontURL} rel="stylesheet" />}
       <style>{getThemeStyle(theme, query)}</style>
-
-      {isStripeEnabled(form) && <script id="stripe" src="https://js.stripe.com/v3/" />}
 
       <FormRenderer
         form={form as Any}

@@ -1,5 +1,5 @@
 import { FieldKindEnum, FormField } from '@heyform-inc/shared-types-enums'
-import * as assert from 'assert'
+import assert from 'assert'
 
 import { ExportFileService } from '../src/service/export-file.service'
 
@@ -51,6 +51,7 @@ async function testExportsRepeatedQuestionTitlesByFieldId() {
     [
       {
         id: 'submission-1',
+        pseudonymId: '7KQ2-9MX4',
         answers: formFields.map((field, index) => ({
           id: field.id,
           kind: field.kind,
@@ -66,11 +67,18 @@ async function testExportsRepeatedQuestionTitlesByFieldId() {
 
   assert.deepStrictEqual(parseCsvRow(header), [
     '#',
+    'Pseudonym ID',
     ...formFields.map(field => field.title),
     'Start Date (UTC)',
     'Submit Date (UTC)'
   ])
-  assert.deepStrictEqual(parseCsvRow(row), ['submission-1', ...expectedAnswers, '', ''])
+  assert.deepStrictEqual(parseCsvRow(row), [
+    'submission-1',
+    '7KQ2-9MX4',
+    ...expectedAnswers,
+    '',
+    ''
+  ])
 }
 
 async function testExportsMultipleChoiceOtherText() {
@@ -112,6 +120,45 @@ async function testExportsMultipleChoiceOtherText() {
 
   const [, row] = csv.split(/\r?\n/)
   assert.deepStrictEqual(parseCsvRow(row), ['submission-1', 'Red, Chartreuse', '', ''])
+}
+
+async function testExportsBlankOtherAsOther() {
+  const formField: FormField = {
+    id: 'favorite-colors',
+    kind: FieldKindEnum.MULTIPLE_CHOICE,
+    title: 'Favorite colors',
+    properties: {
+      allowMultiple: true,
+      allowOther: true,
+      allowBlankOther: true,
+      choices: [
+        { id: 'red', label: 'Red' },
+        { id: 'blue', label: 'Blue' }
+      ]
+    }
+  }
+  const csv = await new ExportFileService().csv(
+    [formField],
+    [],
+    [
+      {
+        id: 'submission-1',
+        answers: [
+          {
+            id: formField.id,
+            kind: formField.kind,
+            title: formField.title,
+            properties: formField.properties,
+            value: { value: ['red'], other: '' }
+          }
+        ],
+        hiddenFields: []
+      } as any
+    ]
+  )
+
+  const [, row] = csv.split(/\r?\n/)
+  assert.deepStrictEqual(parseCsvRow(row), ['submission-1', 'Red, Other', '', ''])
 }
 
 async function testExportsLegacyFileUploadUrls() {
@@ -270,6 +317,7 @@ async function testMalformedLegacyInputTableDoesNotBreakExport() {
 async function run() {
   await testExportsRepeatedQuestionTitlesByFieldId()
   await testExportsMultipleChoiceOtherText()
+  await testExportsBlankOtherAsOther()
   await testExportsLegacyFileUploadUrls()
   await testNeutralizesSpreadsheetFormulas()
   await testMalformedLegacyInputTableDoesNotBreakExport()

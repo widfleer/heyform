@@ -1,4 +1,4 @@
-import * as assert from 'assert'
+import assert from 'assert'
 
 import { E2EClient } from './helpers/client'
 import { LOGIN_GQL, SIGN_UP_GQL, TEAMS_GQL, USER_DETAIL_GQL } from './helpers/gql'
@@ -65,6 +65,28 @@ export function build(baseUrl: string) {
     })
     assert.ok(result.errors.length > 0, 'duplicate sign-up should error')
     assert.match(result.errors[0].message, /already exist/i)
+  })
+
+  test('gives an email address to only one of several sign-ups at the same moment', async () => {
+    const email = uniqueEmail()
+    // Each sign-up checks the address is free before creating the user, so without the unique
+    // index on users.email several of these can pass the check together
+    const results = await Promise.all(
+      Array.from({ length: 6 }, () =>
+        new E2EClient({ baseUrl }).gql('signUp', SIGN_UP_GQL, {
+          input: { name: uniqueName(), email, password: strongPassword() }
+        })
+      )
+    )
+
+    const created = results.filter(result => result.errors.length === 0)
+    const rejected = results.filter(result => result.errors.length > 0)
+
+    assert.strictEqual(created.length, 1, 'exactly one sign-up should create the account')
+
+    for (const result of rejected) {
+      assert.match(result.errors[0].message, /already exist/i)
+    }
   })
 
   test('rejects weak password at sign-up', async () => {

@@ -1,0 +1,66 @@
+name: Coverage
+
+# Runs the unit tests with coverage and shows the totals in the run summary.
+# The full HTML reports are kept as an artifact for 14 days.
+
+on:
+  push:
+    branches: [next, main]
+  pull_request:
+    branches: [next, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coverage-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  coverage:
+    name: Unit test coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared packages
+        run: pnpm build:shared
+
+      # Each package writes coverage/coverage-summary.json. A failing test fails the job.
+      - name: Run tests with coverage
+        run: |
+          pnpm --filter ./packages/utils test:cov
+          pnpm --filter ./packages/answer-utils test:cov
+          pnpm --filter ./packages/server test:cov
+
+      - name: Write the summary
+        if: always()
+        run: node scripts/coverage-summary.js >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: packages/*/coverage/
+          retention-days: 14

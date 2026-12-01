@@ -1,23 +1,22 @@
 import { spawnSync } from 'child_process'
-import * as path from 'path'
+import { readdirSync } from 'fs'
+import path from 'path'
 
-const tests = [
-  'form-branding.test.ts',
-  'password-login.test.ts',
-  'ai-json.test.ts',
-  'ai-fields.test.ts',
-  'ai-rich-text.test.ts',
-  'ai-form-flow.test.ts',
-  'form-schema.test.ts',
-  'ai-resolver.test.ts',
-  'redis-config.test.ts',
-  'oauth-state.test.ts',
-  'oidc-security.test.ts',
-  'oidc-provisioning.test.ts'
-]
+// Each suite runs in a separate process so mocks and environment changes cannot leak.
+// Discover new suites automatically; E2E suites have their own runner and dependencies.
+const tests = readdirSync(__dirname)
+  .filter(file => file.endsWith('.test.ts'))
+  .sort()
+
+if (tests.length === 0) {
+  throw new Error('No server unit tests found')
+}
+
 const serverRoot = path.resolve(__dirname, '..')
 
 for (const test of tests) {
+  // eslint-disable-next-line no-console
+  console.log(`Running ${test}`)
   const result = spawnSync(
     process.execPath,
     [

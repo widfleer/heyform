@@ -1,22 +1,16 @@
-import {
-  ActionEnum,
-  FieldKindEnum,
-  FormField,
-  OTHER_FIELD_KINDS,
-  QUESTION_FIELD_KINDS
-} from '@heyform-inc/shared-types-enums'
+import { ActionEnum, FieldKindEnum, FormField } from '@heyform-inc/shared-types-enums'
 import * as Tooltip from '@radix-ui/react-tooltip'
 import clsx from 'clsx'
 import type { FC } from 'react'
 import { useEffect, useMemo, useReducer, useState } from 'react'
 
-import { flattenFieldsWithGroups, parseFields, progressPercentage } from './utils'
+import { calculateProgress, getRespondentFields } from './utils'
 import { applyLogicToFields } from '@heyform-inc/answer-utils'
 import { helper, nanoid } from '@heyform-inc/utils'
 
 import { ClosedMessage } from './blocks/ClosedMessage'
 import { SuspendedMessage } from './blocks/SuspendedMessage'
-import type { IState, IStripe } from './store'
+import type { IState, IStripe, ISubmitResult } from './store'
 import { StoreContext, StoreReducer, getStorage } from './store'
 import { getTheme } from './theme'
 import type { IFormModel } from './typings'
@@ -37,7 +31,11 @@ export interface FormRendererProps {
   enableQuestionList?: boolean
   enableNavigationArrows?: boolean
   ssr?: boolean
-  onSubmit?: (values: Record<string, any>, isPartial?: boolean, stripe?: IStripe) => Promise<void>
+  onSubmit?: (
+    values: Record<string, any>,
+    isPartial?: boolean,
+    stripe?: IStripe
+  ) => Promise<ISubmitResult | void>
 }
 
 function initStore(
@@ -47,16 +45,11 @@ function initStore(
   allowPayment: boolean,
   ssr?: boolean
 ): IState {
-  const list = parseFields(form.fields, form.translations?.[locale])
-
-  const welcomeField = list.find(f => f.kind === FieldKindEnum.WELCOME)
-  const thankYouFields = list.filter(f => f.kind === FieldKindEnum.THANK_YOU)
-
-  let allFields = flattenFieldsWithGroups(list.filter(f => !OTHER_FIELD_KINDS.includes(f.kind)))
-
-  if (!allowPayment) {
-    allFields = allFields.filter(f => f.kind !== FieldKindEnum.PAYMENT)
-  }
+  const { welcomeField, thankYouFields, allFields } = getRespondentFields(
+    form.fields,
+    form.translations?.[locale],
+    allowPayment
+  )
 
   const jumpFieldIds = (form.logics || [])
     .filter(l => l.payloads.some(p => p.action.kind === ActionEnum.NAVIGATE))
@@ -70,8 +63,7 @@ function initStore(
     values
   )
 
-  const questionCount = fields.filter(f => QUESTION_FIELD_KINDS.includes(f.kind)).length
-  const percentage = progressPercentage(Object.keys(values).length, questionCount)
+  const { questionCount, percentage } = calculateProgress(fields, values)
 
   return {
     // Preventing hydration mismatch errors
@@ -90,6 +82,7 @@ function initStore(
     values,
     percentage,
     questionCount,
+    passedFieldIds: [],
     formId: form.id,
     scrollIndex: 0,
     scrollTo: 'next',

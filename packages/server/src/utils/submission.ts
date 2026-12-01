@@ -1,5 +1,7 @@
 import {
   ActionEnum,
+  Answer,
+  CHOICES_FIELD_KINDS,
   FieldKindEnum,
   FormField,
   HiddenField,
@@ -9,7 +11,13 @@ import {
 } from '@heyform-inc/shared-types-enums'
 import { BadRequestException } from '@nestjs/common'
 
-import { APP_HOMEPAGE_URL, S3_BUCKET, S3_ENDPOINT, S3_PUBLIC_URL } from '@environments'
+import {
+  APP_HOMEPAGE_URL,
+  DISABLE_SUBMISSION_IP,
+  S3_BUCKET,
+  S3_ENDPOINT,
+  S3_PUBLIC_URL
+} from '@environments'
 
 import { isAllowedUrlOrigin } from './outbound-url'
 
@@ -127,10 +135,14 @@ interface EvaluatedFormField extends FormField {
   isTouched?: boolean
 }
 
+// A partial submission must stop at a jump field the answers did not resolve, so a client
+// can't call a submission partial to skip required questions. The time limit's own
+// submission (allowUnresolved) is the exception: the respondent ran out of time.
 export function selectSubmissionFields(
   fields: EvaluatedFormField[],
   logics: Logic[] = [],
-  partialSubmission = false
+  partialSubmission = false,
+  allowUnresolved = false
 ): FormField[] {
   if (!partialSubmission) {
     return fields
@@ -146,10 +158,54 @@ export function selectSubmissionFields(
   )
 
   if (terminalIndex < 0) {
+    if (allowUnresolved) {
+      return fields
+    }
+
     throw new BadRequestException('Invalid partial submission')
   }
 
   return fields.slice(0, terminalIndex + 1)
+}
+
+// Lives next to resolveEnding so the renderer's tests can check both sides agree
+export { isSubmissionDiscarded } from '@heyform-inc/answer-utils'
+
+export interface ChoiceLimit {
+  fieldId: string
+  choiceId: string
+  label: string
+  limit: number
+}
+
+/**
+ * Limits of the choices a respondent picked. They are read from the form definition.
+ */
+export function collectChoiceLimits(fields: FormField[], answers: Answer[]): ChoiceLimit[] {
+  const result: ChoiceLimit[] = []
+
+  for (const answer of answers) {
+    const picked = answer.value?.value
+
+    if (!CHOICES_FIELD_KINDS.includes(answer.kind) || !Array.isArray(picked)) {
+      continue
+    }
+
+    const field = fields.find(row => row.id === answer.id)
+
+    for (const choice of field?.properties?.choices || []) {
+      if (picked.includes(choice.id) && Number.isSafeInteger(choice.limit) && choice.limit! >= 1) {
+        result.push({
+          fieldId: answer.id,
+          choiceId: choice.id,
+          label: choice.label,
+          limit: choice.limit!
+        })
+      }
+    }
+  }
+
+  return result
 }
 
 export function assertSafeSpecialFieldAnswers(
@@ -256,4 +312,10 @@ export function normalizeSubmissionHiddenFields(
       }
     })
     .filter(Boolean) as HiddenFieldAnswer[]
+}
+
+// Whether a form's submissions show the respondent's IP address: in the
+// dashboard, the CSV export and webhook payloads
+export function isSubmissionIpVisible(form: { settings?: { displayIpAddress?: boolean } }) {
+  return !DISABLE_SUBMISSION_IP && form.settings?.displayIpAddress === true
 }

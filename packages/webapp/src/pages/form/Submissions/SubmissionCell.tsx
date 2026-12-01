@@ -12,7 +12,12 @@ import {
   isTrustedStripeReceiptUrl,
   unixDate
 } from '@/utils'
-import { CURRENCY_SYMBOLS, htmlUtils } from '@heyform-inc/answer-utils'
+import {
+  CURRENCY_SYMBOLS,
+  OTHER_CHOICE_ID,
+  htmlUtils,
+  otherChoiceText
+} from '@heyform-inc/answer-utils'
 import { helper } from '@heyform-inc/utils'
 
 import { Badge, Checkbox, Image } from '@/components'
@@ -33,6 +38,14 @@ interface SubmissionCellProps extends SubmissionHeaderCellProps {
 
 const ICON_CONFIGS = [...ALL_FIELD_CONFIGS, ...CUSTOM_FIELDS_CONFIGS]
 
+// Stored answers can predate validation, so only plain values are rendered: React throws on an
+// object child, which would take the whole table down.
+function toText(value: unknown): string | undefined {
+  if (helper.isString(value) || helper.isNumber(value) || helper.isBoolean(value)) {
+    return String(value)
+  }
+}
+
 const AddressItem: FC<SubmissionCellProps> = ({ answer, field, isTableCell }) => {
   const { t } = useTranslation()
 
@@ -46,7 +59,7 @@ const AddressItem: FC<SubmissionCellProps> = ({ answer, field, isTableCell }) =>
     answer.value.city,
     answer.value.state,
     answer.value.zip
-  ]
+  ].map(toText)
 
   if (isTableCell) {
     return <span className="text-nowrap">{value.filter(helper.isValid).join(', ')}</span>
@@ -98,7 +111,7 @@ const DateRangeItem: FC<SubmissionCellProps> = ({ answer, field, isTableCell }) 
         truncate: isTableCell
       })}
     >
-      {[answer.value.start, answer.value.end].filter(Boolean).join(' - ')}
+      {[answer.value.start, answer.value.end].map(toText).filter(Boolean).join(' - ')}
     </div>
   )
 }
@@ -148,7 +161,7 @@ const FullNameItem: FC<SubmissionCellProps> = ({ answer, field, isTableCell }) =
         truncate: isTableCell
       })}
     >
-      {[answer.value.firstName, answer.value.lastName].filter(Boolean).join(' ')}
+      {[answer.value.firstName, answer.value.lastName].map(toText).filter(Boolean).join(' ')}
     </div>
   )
 }
@@ -167,7 +180,7 @@ const InputTableItem: FC<SubmissionCellProps> = ({ answer, field, isTableCell })
   const result = answer.value
     .map((row: AnyMap) => {
       if (helper.isObject(row)) {
-        return columns.map(c => row[c.id])
+        return columns.map(c => toText(row[c.id]) ?? '')
       }
     })
     .filter(Boolean) as string[][]
@@ -187,7 +200,7 @@ const InputTableItem: FC<SubmissionCellProps> = ({ answer, field, isTableCell })
     <div className="scrollbar overflow-x-auto">
       <table className="min-w-full text-left text-sm">
         <thead className="text-secondary">
-          <tr className="border-accent border-b">
+          <tr className="border-b border-[rgba(var(--hf-dashboard-border))]">
             {columns.map(c => (
               <th key={c.id} className="text-nowrap py-2 text-left font-normal">
                 {c.label}
@@ -199,7 +212,7 @@ const InputTableItem: FC<SubmissionCellProps> = ({ answer, field, isTableCell })
           {result.map((row, index) => (
             <tr
               key={index}
-              className="border-accent hover:bg-primary/[2.5%] border-b last:border-b-0"
+              className="hover:bg-primary/[2.5%] border-b border-[rgba(var(--hf-dashboard-border))] last:border-b-0"
             >
               {row.map((cell, index) => (
                 <td key={index} className="h-10 text-nowrap py-2 text-left">
@@ -215,23 +228,32 @@ const InputTableItem: FC<SubmissionCellProps> = ({ answer, field, isTableCell })
 }
 
 const MultipleChoiceItem: FC<SubmissionCellProps> = ({ answer, field, isTableCell }) => {
+  const { t } = useTranslation()
   const choices = field.properties?.choices as Choice[]
+  // A blank "Other" is stored as an empty string and counts as an answer where the question allows it.
+  const hasOther =
+    helper.isObject(answer.value) &&
+    helper.isValid(otherChoiceText(answer.value.other, answer.properties || field.properties))
 
   if (
     answer.kind !== field.kind ||
     !helper.isValidArray(choices) ||
     !helper.isObject(answer.value) ||
-    (!helper.isValidArray(answer.value.value) && helper.isEmpty(answer.value.other))
+    (!helper.isValidArray(answer.value.value) && !hasOther)
   ) {
     return null
   }
 
-  const result = choices.filter(c => answer.value.value.includes(c.id))
+  const selected: unknown[] = helper.isArray(answer.value.value) ? answer.value.value : []
+  const result = choices.filter(c => selected.includes(c.id))
 
-  if (answer.value.other) {
+  if (hasOther) {
     result.push({
-      id: answer.value.other,
-      label: answer.value.other
+      id: OTHER_CHOICE_ID,
+      label:
+        helper.isString(answer.value.other) && helper.isValid(answer.value.other)
+          ? answer.value.other
+          : String(t('form.builder.compose.otherChoice'))
     })
   }
 
@@ -280,6 +302,28 @@ const YesNoItem: FC<SubmissionCellProps> = ({ answer, field, isTableCell }) => {
   )
 }
 
+const LegalTermsItem: FC<SubmissionCellProps> = ({ answer, field, isTableCell }) => {
+  const { t } = useTranslation()
+
+  if (answer.kind !== field.kind || !helper.isBoolean(answer.value)) {
+    return null
+  }
+
+  // The form renderer's own labels, so the table shows what the respondent clicked.
+  return (
+    <div className={cn('flex', isTableCell ? 'gap-x-2 overflow-hidden py-2' : 'flex-wrap gap-2')}>
+      <Badge
+        color="zinc"
+        className={cn('text-primary', {
+          'text-nowrap': isTableCell
+        })}
+      >
+        {answer.value ? t('I accept') : t("I don't accept")}
+      </Badge>
+    </div>
+  )
+}
+
 const OpinionScaleItem: FC<SubmissionCellProps> = ({ answer, field, isTableCell }) => {
   if (answer.kind !== field.kind || !helper.isNumeric(answer.value)) {
     return null
@@ -303,8 +347,12 @@ const PaymentItem: FC<SubmissionCellProps> = ({ answer, field }) => {
     return null
   }
 
-  const amount = answer.value.amount || 0
-  const amountString = CURRENCY_SYMBOLS[answer.value.currency] + Big(amount).div(100).toFixed(2)
+  // Big() throws on anything that isn't a finite number (including "+1")
+  const amount = Number.isFinite(Number(answer.value.amount)) ? Number(answer.value.amount) : 0
+  const currency = String(answer.value.currency ?? field.properties?.currency ?? '').toUpperCase()
+  const amountString =
+    (CURRENCY_SYMBOLS[currency] ?? (currency ? `${currency} ` : '')) +
+    Big(amount).div(100).toFixed(2)
   const isCompleted = helper.isValid(answer.value.paymentIntentId)
   const receiptUrl = isTrustedStripeReceiptUrl(answer.value.receiptUrl)
     ? answer.value.receiptUrl
@@ -314,12 +362,12 @@ const PaymentItem: FC<SubmissionCellProps> = ({ answer, field }) => {
     <div className="flex items-center">
       <div className="flex flex-1 items-center overflow-hidden truncate">
         {isCompleted ? (
-          <div className="flex h-6 items-center rounded bg-green-100 pl-1 pr-2 text-sm text-green-800">
+          <div className="flex h-6 items-center rounded bg-green-100 pl-1 pr-2 text-sm text-green-800 dark:bg-green-500/15 dark:text-green-400">
             <IconCheck className="h-4 w-4" />
             <span className="ml-1">Succeeded</span>
           </div>
         ) : (
-          <div className="text-primary flex h-6 items-center rounded bg-gray-100 pl-1 pr-2 text-sm">
+          <div className="text-primary flex h-6 items-center rounded bg-gray-100 pl-1 pr-2 text-sm dark:bg-white/10">
             <IconClock className="h-4 w-4" />
             <span className="ml-1">Incomplete</span>
           </div>
@@ -404,6 +452,9 @@ export default function SubmissionCell(props: SubmissionCellProps) {
 
     case FieldKindEnum.YES_NO:
       return <YesNoItem {...props} />
+
+    case FieldKindEnum.LEGAL_TERMS:
+      return <LegalTermsItem {...props} />
 
     case FieldKindEnum.RATING:
     case FieldKindEnum.OPINION_SCALE:

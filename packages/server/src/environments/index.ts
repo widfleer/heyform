@@ -1,5 +1,5 @@
 import { loadEnv } from '@heyooo-inc/env'
-import * as fs from 'fs'
+import fs from 'fs'
 import { resolve } from 'path'
 
 import { bytes, commonFileMimeTypes, helper, mime, toBool } from '@heyform-inc/utils'
@@ -59,6 +59,14 @@ export const UPLOAD_DIR: string = resolve(STATIC_DIR, 'upload')
 // Encryption
 export const FORM_ENCRYPTION_KEY: string = process.env.FORM_ENCRYPTION_KEY
 
+// Encrypts integration credentials (API keys, OAuth2 tokens). Separate from
+// FORM_ENCRYPTION_KEY so rotating either never breaks the other. The previous
+// key is only used to read values written before a rotation.
+export const INTEGRATION_ENCRYPTION_KEY: string | undefined =
+  process.env.INTEGRATION_ENCRYPTION_KEY?.trim() || undefined
+export const INTEGRATION_ENCRYPTION_KEY_PREVIOUS: string | undefined =
+  process.env.INTEGRATION_ENCRYPTION_KEY_PREVIOUS?.trim() || undefined
+
 // Bcrypt
 export const BCRYPT_SALT: number = +process.env.BCRYPT_SALT || 10
 
@@ -99,6 +107,9 @@ export const GOOGLE_RECAPTCHA_SECRET: string = process.env.GOOGLE_RECAPTCHA_SECR
 // Akismet
 export const AKISMET_KEY: string = process.env.AKISMET_KEY
 
+// Don't save respondents' IP addresses with their submissions
+export const DISABLE_SUBMISSION_IP: boolean = helper.isTrue(process.env.DISABLE_SUBMISSION_IP)
+
 // Social login
 export const APPLE_LOGIN_TEAM_ID: string = process.env.APPLE_LOGIN_TEAM_ID
 export const APPLE_LOGIN_WEB_CLIENT_ID: string = process.env.APPLE_LOGIN_WEB_CLIENT_ID
@@ -122,16 +133,21 @@ export const OIDC_CLIENT_ID: string = process.env.OIDC_CLIENT_ID
 export const OIDC_CLIENT_SECRET: string = process.env.OIDC_CLIENT_SECRET
 export const OIDC_ISSUER: string = process.env.OIDC_ISSUER
 export const OIDC_DISPLAY_NAME: string = process.env.OIDC_DISPLAY_NAME || 'SSO'
+export const OIDC_DISPLAY_ICON_URL: string = process.env.OIDC_DISPLAY_ICON_URL || ''
 export const OIDC_CLIENT_AUTH_METHOD = (process.env.OIDC_CLIENT_AUTH_METHOD ||
   'client_secret_basic') as 'client_secret_basic' | 'client_secret_post'
 export const OIDC_ALLOW_PROVISIONING: boolean = helper.isTrue(process.env.OIDC_ALLOW_PROVISIONING)
+// Let the identity provider own the name of users who sign in with OIDC: it's refreshed from
+// the `name` claim at each OIDC sign-in, and those users can't edit it in HeyForm.
+export const OIDC_SYNC_NAME: boolean = helper.isTrue(process.env.OIDC_SYNC_NAME)
 export const DISABLE_LOGIN_WITH_OIDC =
   helper.isEmpty(OIDC_CLIENT_ID) ||
   helper.isEmpty(OIDC_CLIENT_SECRET) ||
   helper.isEmpty(OIDC_ISSUER) ||
   !['client_secret_basic', 'client_secret_post'].includes(OIDC_CLIENT_AUTH_METHOD)
 
-export const DISABLE_LOGIN_WITH_PASSWORD: boolean = process.env.DISABLE_LOGIN_WITH_PASSWORD?.toLowerCase() === 'true'
+export const DISABLE_LOGIN_WITH_PASSWORD: boolean =
+  process.env.DISABLE_LOGIN_WITH_PASSWORD?.toLowerCase() === 'true'
 
 // Stripe
 export const STRIPE_VERSION: string = process.env.STRIPE_VERSION
@@ -139,6 +155,10 @@ export const STRIPE_PUBLISHABLE_KEY: string = process.env.STRIPE_PUBLISHABLE_KEY
 export const STRIPE_SECRET_KEY: string = process.env.STRIPE_SECRET_KEY
 export const STRIPE_CONNECT_CLIENT_ID: string = process.env.STRIPE_CONNECT_CLIENT_ID
 export const STRIPE_WEBHOOK_SECRET_KEY: string = process.env.STRIPE_WEBHOOK_SECRET_KEY
+// Signing secret of the webhook endpoint that listens to connected accounts. Payments are
+// created on the form owner's account, so their events only reach that endpoint.
+export const STRIPE_CONNECT_SECRET_KEY: string =
+  process.env.STRIPE_CONNECT_SECRET_KEY || STRIPE_WEBHOOK_SECRET_KEY
 
 // Bull
 export const BULL_JOB_ATTEMPTS: number = +process.env.BULL_JOB_ATTEMPTS || 3

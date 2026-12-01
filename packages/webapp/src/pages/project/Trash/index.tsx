@@ -39,7 +39,7 @@ export default function ProjectTrash() {
             a: (
               <a
                 className="hover:text-primary underline underline-offset-4"
-                href="https://docs.heyform.net/quickstart/how-to-retrieve-forms-from-trash"
+                href="https://docs.heyform.net/quickstart/how-to-delete-forms"
                 target="_blank"
                 rel="noopener noreferrer"
               />
@@ -68,9 +68,9 @@ export default function ProjectTrash() {
           </div>
         )}
       >
-        <div className="mt-4">
+        <div className="divide-accent-light mt-4 divide-y">
           {forms.map(f => (
-            <FormItem key={f.id} form={f} isInTrash onChange={handleChange} />
+            <FormItem key={f.id} form={f} compact isInTrash onChange={handleChange} />
           ))}
         </div>
       </Async>

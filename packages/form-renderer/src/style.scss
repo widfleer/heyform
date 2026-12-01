@@ -538,6 +538,10 @@ button.button-icon-only {
 // Blocks
 .heyform-render-root {
   @apply h-screen w-screen overflow-hidden;
+
+  &::empty {
+    @apply flex items-center justify-center;
+  }
 }
 
 .heyform-root,
@@ -921,6 +925,14 @@ button.button-icon-only {
 
   .heyform-layout-inline img {
     @apply rounded-none;
+  }
+}
+
+.heyform-pseudonym-id {
+  @apply mt-6 flex items-baseline gap-2 text-lg;
+
+  strong {
+    @apply font-semibold tracking-wider;
   }
 }
 

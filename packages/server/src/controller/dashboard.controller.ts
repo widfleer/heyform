@@ -1,17 +1,19 @@
 import { Controller, Get, Header, Redirect, Req, Res } from '@nestjs/common'
-import { Request, Response } from 'express'
+import type { Request, Response } from 'express'
 
 import { COOKIE_INVITATION_NAME } from '@config'
 import {
   APP_DISABLE_REGISTRATION,
   APP_HOMEPAGE_URL,
   COOKIE_DOMAIN,
-  DISABLE_LOGIN_WITH_PASSWORD,
-  DISABLE_LOGIN_WITH_GOOGLE,
   DISABLE_LOGIN_WITH_APPLE,
+  DISABLE_LOGIN_WITH_GOOGLE,
   DISABLE_LOGIN_WITH_OIDC,
+  DISABLE_LOGIN_WITH_PASSWORD,
+  DISABLE_SUBMISSION_IP,
   ENABLE_GOOGLE_FONTS,
   GOOGLE_RECAPTCHA_KEY,
+  OIDC_DISPLAY_ICON_URL,
   OIDC_DISPLAY_NAME,
   STRIPE_PUBLISHABLE_KEY,
   VERIFY_EMAIL_RESEND_COOLDOWN,
@@ -34,11 +36,13 @@ export class DashboardController {
       uploadOrigins: TRUSTED_UPLOAD_ORIGINS,
       verifyEmailResendCooldownSeconds: Math.ceil(hs(VERIFY_EMAIL_RESEND_COOLDOWN) / 1000),
       verifyUserEmail: VERIFY_USER_EMAIL,
+      disableSubmissionIp: DISABLE_SUBMISSION_IP,
       disableLoginWithPassword: DISABLE_LOGIN_WITH_PASSWORD,
       disableLoginWithGoogle: DISABLE_LOGIN_WITH_GOOGLE,
       disableLoginWithApple: DISABLE_LOGIN_WITH_APPLE,
       disableLoginWithOidc: DISABLE_LOGIN_WITH_OIDC,
-      oidcDisplayName: OIDC_DISPLAY_NAME
+      oidcDisplayName: OIDC_DISPLAY_NAME,
+      oidcDisplayIconUrl: OIDC_DISPLAY_ICON_URL
     }
   }
 

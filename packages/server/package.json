@@ -1,6 +1,6 @@
 {
   "name": "server",
-  "version": "3.0.4",
+  "version": "3.0.7",
   "homepage": "https://heyform.net",
   "author": "Heyooo, Inc.",
   "license": "AGPL-3.0",
@@ -16,11 +16,13 @@
     "start": "node ./scripts/start.js",
     "type-check": "tsc --pretty --noEmit",
     "test": "pnpm run test:e2e",
+    "test:cov": "pnpm dlx c8@10.1.3 --all --src src --include 'src/**/*.ts' --exclude '**/*.d.ts' --reporter=text-summary --reporter=json-summary --reporter=html ts-node --transpile-only -r tsconfig-paths/register test/run-unit.ts",
     "test:unit": "ts-node --transpile-only -r tsconfig-paths/register test/run-unit.ts",
     "test:e2e": "ts-node --transpile-only -r tsconfig-paths/register test/e2e/run.ts",
     "test:e2e:docker": "node test/e2e/scripts/run-with-docker.js",
     "lint": "eslint \"src/**/*.ts\" --quiet --fix",
     "migrate:seed": "node ./scripts/migrate-seed.js",
+    "integrations:reencrypt": "ts-node --transpile-only -r tsconfig-paths/register src/cli/reencrypt-integration-secrets.ts",
     "prestart": "pnpm run migrate:seed",
     "prebuild": "rimraf dist"
   },
@@ -89,6 +91,8 @@
   "devDependencies": {
     "@nestjs/cli": "10.4.9",
     "@nestjs/schematics": "10.2.3",
+    "@swc/cli": "^0.8.2",
+    "@swc/core": "^1.16.20",
     "@trivago/prettier-plugin-sort-imports": "4.3.0",
     "@types/bcrypt": "3.0.0",
     "@types/bull": "3.14.2",

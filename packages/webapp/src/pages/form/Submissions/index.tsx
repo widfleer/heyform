@@ -7,6 +7,7 @@ import {
 } from '@heyform-inc/shared-types-enums'
 import {
   IconAdjustmentsHorizontal,
+  IconArchive,
   IconCheck,
   IconDownload,
   IconMaximize,
@@ -14,7 +15,7 @@ import {
   IconTrash
 } from '@tabler/icons-react'
 import { useBoolean, useRequest } from 'ahooks'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SubmissionService } from '@/services'
@@ -36,6 +37,7 @@ import {
   TableState,
   Tooltip
 } from '@/components'
+import { isSubmissionIpDisabled } from '@/consts'
 import { useAppStore, useFormStore } from '@/store'
 import { SubmissionType } from '@/types'
 
@@ -50,8 +52,14 @@ const SUBMISSION_CATEGORIES = [
   {
     label: 'form.submissions.spam',
     value: 'spam'
+  },
+  {
+    label: 'form.submissions.archive',
+    value: 'archive'
   }
 ]
+
+const PSEUDONYM_ID_FIELD_ID = 'pseudonym_id'
 
 export default function FormSubmissions() {
   const { t } = useTranslation()
@@ -65,8 +73,12 @@ export default function FormSubmissions() {
   const [category, setCategory] = useState<string>(SubmissionCategoryEnum.INBOX)
   const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([])
   const [hiddenFieldIds, setHiddenFieldIds] = useState<string[]>([])
+  const [hasPseudonymIds, setHasPseudonymIds] = useState(false)
   const [isMaximized, { toggle }] = useBoolean(false)
 
+  useEffect(() => setHasPseudonymIds(false), [formId])
+
+  // Inbox moves to Spam; Spam and Archive move back to the Inbox
   const targetCategory = useMemo(
     () =>
       category === SubmissionCategoryEnum.INBOX
@@ -89,11 +101,11 @@ export default function FormSubmissions() {
   )
 
   const { loading: moveLoading, run: moveRun } = useRequest(
-    async () => {
+    async (target: SubmissionCategoryEnum) => {
       await SubmissionService.updateCategory({
         formId,
         submissionIds: selectedRowKeys,
-        category: targetCategory
+        category: target
       })
       await tableRef.current?.refresh()
 
@@ -101,11 +113,36 @@ export default function FormSubmissions() {
     },
     {
       manual: true,
-      refreshDeps: [formId, selectedRowKeys, targetCategory]
+      refreshDeps: [formId, selectedRowKeys]
     }
   )
 
+  const moveLabel = t('form.submissions.moveTo', {
+    name: t(`form.submissions.${targetCategory}`)
+  })
+  const archiveLabel = t('form.submissions.moveTo', { name: t('form.submissions.archive') })
+
+  function handleCategoryChange(value: string) {
+    // Selected rows belong to the folder being left
+    setSelectedRowKeys([])
+    setCategory(value)
+  }
+
+  const showIpAddress = !isSubmissionIpDisabled() && !!form?.settings?.displayIpAddress
+
+  // IDs stay visible after the setting is turned off, like in the CSV export
+  const showPseudonymId = !!form?.settings?.generatePseudonymId || hasPseudonymIds
+
   const fields = useMemo(() => {
+    const pseudonymIdField = showPseudonymId
+      ? [
+          {
+            id: PSEUDONYM_ID_FIELD_ID,
+            kind: FieldKindEnum.SHORT_TEXT,
+            title: t('form.settings.general.pseudonymId.column')
+          }
+        ]
+      : []
     const submitDateField = {
       id: FieldKindEnum.SUBMIT_DATE,
       kind: FieldKindEnum.SUBMIT_DATE,
@@ -128,8 +165,26 @@ export default function FormSubmissions() {
       title: row.name
     }))
 
-    return [submitDateField, ...questionFields, ...variables, ...hiddenFields] as FormField[]
-  }, [form?.drafts, form?.hiddenFields, form?.variables, t])
+    // The server only sends IP addresses when the form displays them
+    const ipAddressField = showIpAddress
+      ? [
+          {
+            id: FieldKindEnum.IP_ADDRESS,
+            kind: FieldKindEnum.IP_ADDRESS,
+            title: t('form.builder.question.ipAddress')
+          }
+        ]
+      : []
+
+    return [
+      ...pseudonymIdField,
+      submitDateField,
+      ...questionFields,
+      ...variables,
+      ...hiddenFields,
+      ...ipAddressField
+    ] as FormField[]
+  }, [form?.drafts, form?.hiddenFields, form?.variables, showIpAddress, showPseudonymId, t])
 
   async function fetch({ current, pageSize }: TableFetchParams) {
     const { total, submissions } = await SubmissionService.submissions({
@@ -139,10 +194,24 @@ export default function FormSubmissions() {
       limit: pageSize
     })
 
+    if (submissions.some(row => row.pseudonymId)) {
+      setHasPseudonymIds(true)
+    }
+
     const list = submissions.map(row => ({
       ...row,
       answers: [
         ...row.answers,
+
+        ...(row.pseudonymId
+          ? [
+              {
+                id: PSEUDONYM_ID_FIELD_ID,
+                kind: FieldKindEnum.SHORT_TEXT,
+                value: row.pseudonymId
+              }
+            ]
+          : []),
 
         ...(row.variables || []).map(v => ({
           ...v,
@@ -158,7 +227,17 @@ export default function FormSubmissions() {
           id: FieldKindEnum.SUBMIT_DATE,
           kind: FieldKindEnum.SUBMIT_DATE,
           value: row.endAt || 0
-        }
+        },
+
+        ...(row.ip
+          ? [
+              {
+                id: FieldKindEnum.IP_ADDRESS,
+                kind: FieldKindEnum.IP_ADDRESS,
+                value: row.ip
+              }
+            ]
+          : [])
       ] as Answer[]
     }))
 
@@ -239,7 +318,7 @@ export default function FormSubmissions() {
 
   return (
     <>
-      <div className={cn(isMaximized ? 'bg-foreground fixed inset-0 p-6' : 'mt-6 px-6')}>
+      <div className={cn(isMaximized ? 'bg-foreground fixed inset-0 p-4' : 'mt-4')}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-x-2.5">
             <Select
@@ -249,20 +328,36 @@ export default function FormSubmissions() {
                 sideOffset: 8
               }}
               multiLanguage
-              onChange={setCategory}
+              onChange={handleCategoryChange}
             />
 
             {selectedRowKeys.length > 0 && (
               <>
-                <Tooltip
-                  label={t('form.submissions.moveTo', {
-                    name: t(`form.submissions.${targetCategory}`)
-                  })}
-                >
-                  <Button.Ghost size="md" loading={moveLoading} iconOnly onClick={moveRun}>
+                <Tooltip label={moveLabel}>
+                  <Button.Ghost
+                    size="md"
+                    loading={moveLoading}
+                    iconOnly
+                    aria-label={moveLabel}
+                    onClick={() => moveRun(targetCategory)}
+                  >
                     <IconMove className="h-5 w-5" />
                   </Button.Ghost>
                 </Tooltip>
+
+                {category === SubmissionCategoryEnum.INBOX && (
+                  <Tooltip label={archiveLabel}>
+                    <Button.Ghost
+                      size="md"
+                      loading={moveLoading}
+                      iconOnly
+                      aria-label={archiveLabel}
+                      onClick={() => moveRun(SubmissionCategoryEnum.ARCHIVE)}
+                    >
+                      <IconArchive className="h-5 w-5" />
+                    </Button.Ghost>
+                  </Tooltip>
+                )}
 
                 <Tooltip label={t('components.delete')}>
                   <Button.Ghost size="md" loading={deleteLoading} iconOnly onClick={deleteRun}>
@@ -313,17 +408,17 @@ export default function FormSubmissions() {
             ref={tableRef}
             classNames={{
               container: cn(
-                'hf-table-shell scrollbar text-sm',
+                'scrollbar overflow-auto rounded-md border border-[rgba(var(--hf-dashboard-border))] text-sm',
                 isMaximized ? 'h-[calc(100vh-9rem)]' : 'h-[calc(100vh-23.45rem)]'
               ),
               table:
-                '[&_tbody_td]:max-w-60 [&_tbody_td]:font-normal [&_thead_th]:truncate [&_thead_th]:max-w-60',
+                '[&_tbody_td]:max-w-60 [&_tbody_td]:h-10 [&_tbody_td]:font-normal [&_thead]:bg-foreground [&_thead_th]:h-10 [&_thead_th]:font-normal [&_thead_th]:truncate [&_thead_th]:max-w-60',
               footer: 'justify-end text-sm'
             }}
             columns={columns}
             loader={
               <Repeat count={20}>
-                <div className="border-accent-light flex h-11 items-center gap-x-8 border-b px-4">
+                <div className="flex h-10 items-center gap-x-8 border-b border-[rgba(var(--hf-dashboard-border))] px-4">
                   <div className="skeleton h-4 w-4 rounded-md" />
                   <div className="skeleton h-4 w-20 rounded-md" />
                   <div className="skeleton h-4 w-60 rounded-md" />

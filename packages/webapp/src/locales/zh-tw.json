@@ -35,6 +35,10 @@
     "pt-br": {
       "original": "Português (Brasil)",
       "translated": "巴西葡萄牙語"
+    },
+    "es": {
+      "original": "Español",
+      "translated": "西班牙語"
     }
   },
   "timezones": {
@@ -842,6 +846,7 @@
       "subHeadline": "在線分享表單以吸引更多受眾。",
       "inbox": "收件箱",
       "spam": "垃圾郵件",
+      "archive": "封存",
       "view": "查看",
       "downloadCSV": "下載 CSV",
       "maximize": "最大化表格",
@@ -1136,6 +1141,11 @@
           "placeholder": "在此處輸入重定向 URL，例如：https://example.com",
           "invalidUrl": "重定向 URL 無效"
         },
+        "pseudonymId": {
+          "headline": "化名 ID",
+          "subHeadline": "產生唯一的回答 ID，並在提交後顯示。",
+          "column": "回答 ID"
+        },
         "progressBar": {
           "headline": "進度條",
           "subHeadline": "您可以輕鬆地讓受訪者了解他們離完成表單還有多遠。"
@@ -1175,6 +1185,10 @@
           "times": "次數",
           "inEvery": "每隔"
         },
+        "displayIpAddress": {
+          "headline": "顯示填寫者的 IP 地址",
+          "subHeadline": "在提交列表、CSV 匯出和 Webhook 中顯示每位填寫者的 IP 地址。"
+        },
         "quotaLimit": {
           "headline": "限制提交數量",
           "subHeadline": "這允許您設置您的表單允許的特定總提交數量。",
@@ -1208,6 +1222,25 @@
         "respondent": {
           "headline": "受訪者郵件通知",
           "subHeadline": "表單提交後向受訪者發送自訂文本郵件。"
+        },
+        "recipients": {
+          "headline": "其他收件者",
+          "subHeadline": "即使沒有 HeyForm 帳號，也會將提交內容以電子郵件寄送到這些地址。每行一個地址，最多 {{max}} 個。",
+          "placeholder": "name@example.com",
+          "invalid": "{{email}} 不是有效的電子郵件地址",
+          "tooMany": "最多可新增 {{max}} 位收件者"
+        },
+        "replyToRespondent": {
+          "headline": "回覆給填寫者",
+          "subHeadline": "對通知郵件的回覆將寄送到填寫者在第一個有效電子郵件回答中填寫的地址。"
+        },
+        "subjectRespondent": {
+          "headline": "在主旨中顯示填寫者",
+          "subHeadline": "將填寫者的姓名（第一個姓名或簡短文字回答）附加到郵件主旨。"
+        },
+        "skipOwner": {
+          "headline": "不寄送給我",
+          "subHeadline": "設定了其他收件人時，不再寄送副本給你。沒有其他收件人時仍會收到郵件。"
         }
       },
       "protection": {
@@ -1254,6 +1287,7 @@
         "website": "網站",
         "inputTable": "輸入表",
         "submitDate": "提交日期",
+        "ipAddress": "IP 地址",
         "hiddenFields": "隱藏字段",
         "contactInfo": "聯繫信息",
         "choices": "選項",
@@ -1272,6 +1306,10 @@
       "sidebar": {
         "questions": "問題",
         "addQuestion": "添加問題",
+        "collapseQuestions": "收合問題列表",
+        "expandQuestions": "展開問題列表",
+        "hideSettings": "隱藏設定面板",
+        "showSettings": "顯示設定面板",
         "endings": "結局",
         "addEndingTip": "新增一個新的結局。您可以創建多個結局並實施邏輯來決定人們會看到哪一個。"
       },
@@ -1302,6 +1340,9 @@
         "defaultCountry": "預設國家",
         "buttonText": "按鈕文本",
         "redirect": "完成後重定向",
+        "discardSubmission": "不儲存回覆",
+        "discardSubmissionDescription": "在此結束的回覆不會被儲存。通知、Webhook 和整合不會執行，也不計入回覆數量限制。",
+        "discardSubmissionFirstEnding": "這是第一個結束頁，因此任何未跳轉到其他結束頁的路徑也會在此結束，且不會被儲存。",
         "shape": "形狀",
         "star": "星星",
         "heart": "心形",

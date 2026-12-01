@@ -8,6 +8,7 @@ import {
 } from '@heyform-inc/shared-types-enums'
 import { BadRequestException, Headers, UseGuards } from '@nestjs/common'
 
+import { DISABLE_SUBMISSION_IP } from '@environments'
 import { CompleteSubmissionInput, CompleteSubmissionType } from '@graphql'
 import { EndpointAnonymousIdGuard } from '@guard'
 import { applyLogicToFields, fieldValuesToAnswers, flattenFields } from '@heyform-inc/answer-utils'
@@ -27,6 +28,9 @@ import {
   GqlClient,
   assertFormIsAcceptingSubmissions,
   assertSafeSpecialFieldAnswers,
+  collectChoiceLimits,
+  isSubmissionDiscarded,
+  isTimeLimitUp,
   normalizeSubmissionHiddenFields,
   resolvePaymentConfiguration,
   selectSubmissionFields
@@ -72,14 +76,6 @@ export class CompleteSubmissionResolver {
       throw new BadRequestException('The form does not have content')
     }
 
-    if (
-      form.settings.enableIpLimit &&
-      helper.isValid(form.settings.ipLimitCount) &&
-      form.settings.ipLimitCount > 0
-    ) {
-      await this.submissionIpLimitService.checkIp(form, client.ip)
-    }
-
     // Check password
     if (form.settings.requirePassword) {
       const passwordToken = this.endpointService.decryptToken(input.passwordToken)
@@ -94,13 +90,19 @@ export class CompleteSubmissionResolver {
 
     // Start submit time
     const openToken = this.endpointService.decryptToken(input.openToken)
+    const isPartialSubmission = input.partialSubmission === true
 
     const startAt = this.endpointService.assertOpenToken(
       openToken,
       input.formId,
       form.settings,
-      now
+      now,
+      { allowTimeUpGrace: isPartialSubmission }
     )
+
+    // The time limit's own submission (Header.tsx): store what was answered on the route,
+    // without the required questions the respondent had no time left for
+    const isTimeUp = isPartialSubmission && isTimeLimitUp(form.settings, startAt, now)
 
     // Bot prevention check
     if (form.settings?.captchaKind !== CaptchaKindEnum.NONE) {
@@ -111,6 +113,7 @@ export class CompleteSubmissionResolver {
     let answers: Answer[] = []
     let variables: Variable[] = []
     let variableValues: Record<string, any> = {}
+    let isDiscarded = false
 
     try {
       const flattenedFields = flattenFields(form.fields, true)
@@ -123,18 +126,40 @@ export class CompleteSubmissionResolver {
       const fields = selectSubmissionFields(
         logicResult.fields,
         form.logics,
-        input.partialSubmission === true
+        isPartialSubmission,
+        isTimeUp
       )
       assertSafeSpecialFieldAnswers(fields, input.answers)
       variableValues = logicResult.variables
 
-      answers = fieldValuesToAnswers(fields, input.answers)
+      answers = isTimeUp
+        ? fieldValuesToAnswers(fields, input.answers, true).filter(answer =>
+            helper.isValid(answer.value)
+          )
+        : fieldValuesToAnswers(fields, input.answers)
       variables = form.variables?.map(variable => ({
         ...variable,
         value: variableValues[variable.id]
       }))
+      isDiscarded = isSubmissionDiscarded(form, flattenedFields, input.answers, isPartialSubmission)
     } catch (err) {
       throw new BadRequestException(err.response)
+    }
+
+    // The respondent still sees the ending, but nothing is stored or sent on. Likewise when
+    // the time ran out before anything valid was answered: there is no response to keep.
+    if (isDiscarded || (isTimeUp && answers.length < 1)) {
+      return {}
+    }
+
+    const isIpLimited =
+      form.settings.enableIpLimit &&
+      helper.isValid(form.settings.ipLimitCount) &&
+      form.settings.ipLimitCount > 0
+
+    // checkIp() counts the submission, so it runs only once the response is going to be stored
+    if (isIpLimited) {
+      await this.submissionIpLimitService.checkIp(form, client.ip)
     }
 
     let category = SubmissionCategoryEnum.INBOX
@@ -184,29 +209,55 @@ export class CompleteSubmissionResolver {
       form.settings.quotaLimit! > 0
         ? form.settings.quotaLimit
         : undefined
-    const submissionId = await this.submissionService.createWithinQuota(
-      {
-        teamId: form.teamId,
-        formId: form.id,
-        category,
-        title: form.name,
-        answers,
-        hiddenFields: normalizeSubmissionHiddenFields(form.hiddenFields, input.hiddenFields),
-        variables,
-        startAt,
-        endAt,
-        ip: client.ip,
-        userAgent: client.userAgent,
-        status
-      },
-      quotaLimit
-    )
+    const choiceLimits = collectChoiceLimits(flattenFields(form.fields, true), answers)
+    const submission = {
+      teamId: form.teamId,
+      formId: form.id,
+      category,
+      title: form.name,
+      answers,
+      hiddenFields: normalizeSubmissionHiddenFields(form.hiddenFields, input.hiddenFields),
+      variables,
+      startAt,
+      endAt,
+      ip: DISABLE_SUBMISSION_IP ? undefined : client.ip,
+      userAgent: client.userAgent,
+      status
+    }
+    let submissionId: string
+    let pseudonymId: string | undefined
+
+    try {
+      if (form.settings?.generatePseudonymId === true) {
+        const created = await this.submissionService.createWithPseudonymWithinQuota(
+          submission,
+          quotaLimit,
+          choiceLimits
+        )
+        submissionId = created.id
+        pseudonymId = created.pseudonymId
+      } else {
+        submissionId = await this.submissionService.createWithinQuota(
+          submission,
+          quotaLimit,
+          choiceLimits
+        )
+      }
+    } catch (err) {
+      // Nothing was stored, so the attempt must not use up the IP limit: a respondent told
+      // that an option is full can still pick another one
+      if (isIpLimited) {
+        await this.submissionIpLimitService.releaseIp(form, client.ip)
+      }
+
+      throw err
+    }
 
     // Payment
-    const result: CompleteSubmissionType = {}
+    const result: CompleteSubmissionType = { pseudonymId }
 
     if (helper.isValid(paymentAnswer) && helper.isValid(form.stripeAccount)) {
-      result.clientSecret = await this.paymentService.createPaymentIntent({
+      const paymentIntent = await this.paymentService.createPaymentIntent({
         amount: paymentAnswer.value.amount,
         currency: paymentAnswer.value.currency,
         stripeAccountId: form.stripeAccount.accountId,
@@ -215,6 +266,22 @@ export class CompleteSubmissionResolver {
           fieldId: paymentAnswer.id
         }
       })
+
+      // The webhook only accepts this PaymentIntent for the answer. `paymentIntentId` is set when
+      // the payment succeeds, since it's what marks the answer as paid.
+      const updated = await this.submissionService.updateAnswer(submissionId, {
+        ...paymentAnswer,
+        value: {
+          ...paymentAnswer.value,
+          pendingPaymentIntentId: paymentIntent.id
+        }
+      })
+
+      if (!updated) {
+        throw new BadRequestException('Failed to initialize payment')
+      }
+
+      result.clientSecret = paymentIntent.clientSecret
     }
 
     // Form report Queue

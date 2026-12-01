@@ -2,6 +2,7 @@ import { FieldKindEnum, LogicCondition } from '@heyform-inc/shared-types-enums'
 import { type FC, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { OTHER_CHOICE_ID } from '@heyform-inc/answer-utils'
 import { helper } from '@heyform-inc/utils'
 
 import { Input, Select } from '@/components'
@@ -92,7 +93,16 @@ const MultipleChoiceCondition: FC<DefaultProps & { field: FormFieldType }> = ({
   onComparisonChange,
   onExpectedChange
 }) => {
+  const { t } = useTranslation()
+
   const MemoSelect = useMemo(() => {
+    const options = [
+      ...(field.properties?.choices || []),
+      ...(field.properties?.allowOther
+        ? [{ id: OTHER_CHOICE_ID, label: t('form.builder.compose.otherChoice') }]
+        : [])
+    ] as AnyMap[]
+
     if (field.properties?.allowMultiple && SINGLE_CHOICE_CONDITIONS.includes(value?.comparison)) {
       const currValue = helper.isArray(value?.expected)
         ? value?.expected
@@ -101,7 +111,7 @@ const MultipleChoiceCondition: FC<DefaultProps & { field: FormFieldType }> = ({
       return (
         <Select.Multi
           className="flex-1"
-          options={(field.properties?.choices || []) as AnyMap[]}
+          options={options}
           valueKey="id"
           value={currValue}
           onChange={onExpectedChange}
@@ -114,13 +124,13 @@ const MultipleChoiceCondition: FC<DefaultProps & { field: FormFieldType }> = ({
     return (
       <Select
         className="flex-1"
-        options={(field.properties?.choices || []) as AnyMap[]}
+        options={options}
         valueKey="id"
         value={currValue}
         onChange={onExpectedChange}
       />
     )
-  }, [field.properties?.allowMultiple, onExpectedChange, value])
+  }, [field.properties, onExpectedChange, t, value])
 
   return (
     <>
@@ -158,7 +168,14 @@ const BoolCondition: FC<DefaultProps> = ({ value, onComparisonChange, onExpected
   )
 }
 
-const DateCondition: FC<DefaultProps> = ({ value, onComparisonChange, onExpectedChange }) => {
+// The condition's date is compared as `YYYY-MM-DD[ HH:mm]`, so it's typed in that shape. A number
+// input can't hold a date, and any other shape only matches through the lenient fallback.
+const DateCondition: FC<DefaultProps & { allowTime?: boolean }> = ({
+  value,
+  allowTime,
+  onComparisonChange,
+  onExpectedChange
+}) => {
   return (
     <>
       <Select
@@ -170,9 +187,8 @@ const DateCondition: FC<DefaultProps> = ({ value, onComparisonChange, onExpected
       />
       <Input
         className="flex-1"
-        type="number"
         value={(value as Any).expected}
-        placeholder="Value"
+        placeholder={allowTime ? 'YYYY-MM-DD HH:mm' : 'YYYY-MM-DD'}
         onChange={onExpectedChange}
       />
     </>
@@ -275,6 +291,7 @@ export default function Condition({ field, value: rawValue, onChange }: Conditio
         return (
           <DateCondition
             value={value}
+            allowTime={field.properties?.allowTime}
             onComparisonChange={handleComparisonChange}
             onExpectedChange={handleExpectedChange}
           />

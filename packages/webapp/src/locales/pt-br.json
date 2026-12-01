@@ -35,6 +35,10 @@
     "pt-br": {
       "original": "Português (Brasil)",
       "translated": "Português brasileiro"
+    },
+    "es": {
+      "original": "Español",
+      "translated": "Espanhol"
     }
   },
   "timezones": {
@@ -904,6 +908,7 @@
       "subHeadline": "Compartilhe o formulário online para alcançar um público mais amplo.",
       "inbox": "Caixa de entrada",
       "spam": "Spam",
+      "archive": "Arquivo",
       "view": "Visualizar",
       "downloadCSV": "Baixar CSV",
       "maximize": "Maximizar tabela",
@@ -1198,6 +1203,11 @@
           "placeholder": "Insira a URL de redirecionamento aqui, por exemplo, https://example.com",
           "invalidUrl": "A URL de redirecionamento não é válida"
         },
+        "pseudonymId": {
+          "headline": "IDs de pseudônimo",
+          "subHeadline": "Gere um ID de resposta exclusivo e exiba-o após o envio.",
+          "column": "ID da resposta"
+        },
         "progressBar": {
           "headline": "Barra de progresso",
           "subHeadline": "Você pode facilmente informar aos participantes o quão perto eles estão de preencher o formulário."
@@ -1237,6 +1247,10 @@
           "times": "vezes",
           "inEvery": "em cada"
         },
+        "displayIpAddress": {
+          "headline": "Mostrar os endereços IP dos respondentes",
+          "subHeadline": "Mostra o endereço IP de cada respondente na tabela de envios, nas exportações CSV e nos webhooks."
+        },
         "quotaLimit": {
           "headline": "Limite o número de envios",
           "subHeadline": "Isso permite que você defina um número total específico de envios permitidos para o seu formulário.",
@@ -1270,6 +1284,25 @@
         "respondent": {
           "headline": "Notificações por e-mail do respondente",
           "subHeadline": "Envie um e-mail de texto personalizado aos respondentes após o envio do formulário."
+        },
+        "recipients": {
+          "headline": "Destinatários adicionais",
+          "subHeadline": "Envie as respostas também para estes endereços, mesmo sem conta no HeyForm. Um endereço por linha, até {{max}}.",
+          "placeholder": "name@example.com",
+          "invalid": "{{email}} não é um endereço de e-mail válido",
+          "tooMany": "Adicione no máximo {{max}} destinatários"
+        },
+        "replyToRespondent": {
+          "headline": "Responder ao respondente",
+          "subHeadline": "As respostas ao e-mail de notificação vão para o endereço que o respondente informou na primeira resposta de e-mail válida."
+        },
+        "subjectRespondent": {
+          "headline": "Respondente no assunto",
+          "subHeadline": "Acrescenta o nome do respondente (primeira resposta de nome completo ou texto curto) ao assunto do e-mail."
+        },
+        "skipOwner": {
+          "headline": "Não me enviar e-mail",
+          "subHeadline": "Ignora a sua própria cópia quando há destinatários adicionais. Você continua recebendo o e-mail se não houver nenhum."
         }
       },
       "protection": {
@@ -1321,6 +1354,7 @@
         "website": "Site",
         "inputTable": "Tabela",
         "submitDate": "Data de envio",
+        "ipAddress": "Endereço IP",
         "hiddenFields": "Campos ocultos",
         "contactInfo": "Informações de contato",
         "choices": "Escolhas",
@@ -1343,6 +1377,10 @@
       "sidebar": {
         "questions": "Perguntas",
         "addQuestion": "Adicionar pergunta",
+        "collapseQuestions": "Recolher perguntas",
+        "expandQuestions": "Expandir perguntas",
+        "hideSettings": "Ocultar painel de configurações",
+        "showSettings": "Mostrar painel de configurações",
         "endings": "Finais",
         "addEndingTip": "Adicione um novo final. Você pode criar vários finais e definir regras para determinar qual deles as pessoas verão."
       },
@@ -1373,6 +1411,9 @@
         "defaultCountry": "País padrão",
         "buttonText": "Texto do botão",
         "redirect": "Redirecionar ao concluir",
+        "discardSubmission": "Não salvar as respostas",
+        "discardSubmissionDescription": "As respostas que terminam aqui não são salvas. Notificações, webhooks e integrações não são executados, e elas não contam para o limite de respostas.",
+        "discardSubmissionFirstEnding": "Este é o primeiro final, então qualquer caminho que não salte para outro final também termina aqui e não é salvo.",
         "shape": "Forma",
         "star": "Estrela",
         "heart": "Coração",

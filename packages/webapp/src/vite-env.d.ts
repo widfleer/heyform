@@ -16,6 +16,7 @@ declare global {
   interface Window {
     grecaptcha: any
     plausible: any
+    privatus: any
     DEVICE_INFO: any
     TrackdeskObject: any
     heyform: {
@@ -43,7 +44,9 @@ declare global {
       disableLoginWithGoogle?: boolean | string
       disableLoginWithOidc?: boolean | string
       oidcDisplayName?: string
+      oidcDisplayIconUrl?: string
       verifyUserEmail?: boolean | string
+      disableSubmissionIp?: boolean | string
       templatesURL?: string
       helpCenterURL?: string
     }

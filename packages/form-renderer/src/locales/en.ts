@@ -46,6 +46,7 @@ export default {
   'Start date is not valid': 'Start date is not valid',
   'End date is not valid': 'End date is not valid',
   'End date must be after start date': 'End date must be after start date',
+  'Response ID': 'Response ID',
   'Thank you!': 'Thank you!',
   'Thanks for completing this form. Now create your own form.':
     'Thanks for completing this form. Now create your own form.',
@@ -65,7 +66,7 @@ export default {
   'Name on card': 'Name on card',
   'Card number': 'Card number',
   'Expiry date': 'Expiry date',
-  '{{number}}% answered': '{{number}}% answered',
+  '{{number}}% completed': '{{number}}% completed',
   'Please enter a valid mobile phone number': 'Please enter a valid mobile phone number',
   'Please enter a valid email address': 'Please enter a valid email address',
   'Please enter a valid url': 'Please enter a valid url',

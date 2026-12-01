@@ -65,6 +65,9 @@ class ChoiceInput {
 
   @Field({ nullable: true })
   isExpected?: boolean
+
+  @Field({ nullable: true })
+  limit?: number
 }
 
 @InputType()
@@ -107,6 +110,9 @@ class SharedPropertyInput {
 
   @Field({ nullable: true })
   allowOther?: boolean
+
+  @Field({ nullable: true })
+  allowBlankOther?: boolean
 
   @Field({ nullable: true })
   allowMultiple?: boolean
@@ -195,6 +201,10 @@ class SharedPropertyInput {
   @Field({ nullable: true })
   @IsOptional()
   redirectDelay?: number
+
+  @Field({ nullable: true })
+  @IsOptional()
+  discardSubmission?: boolean
 }
 
 @InputType()
@@ -236,7 +246,7 @@ class LayoutInput {
   @Max(100)
   brightness?: number
 
-  @Field({ nullable: true })
+  @Field(type => String, { nullable: true })
   @IsEnum(FieldLayoutAlignEnum)
   align?: FieldLayoutAlignEnum
 }
@@ -415,7 +425,7 @@ export class UpdateFormCustomReportInput extends FormDetailInput {
 
 @InputType()
 export class FormAnalyticInput extends FormDetailInput {
-  @Field()
+  @Field(type => String)
   @IsEnum(FormAnalyticRangeEnum)
   range: FormAnalyticRangeEnum
 }
@@ -491,6 +501,10 @@ export class UpdateFormInput extends FormDetailInput {
 
   @Field({ nullable: true })
   @IsOptional()
+  generatePseudonymId?: boolean
+
+  @Field({ nullable: true })
+  @IsOptional()
   @MinLength(1)
   @MaxLength(128)
   password?: string
@@ -542,6 +556,10 @@ export class UpdateFormInput extends FormDetailInput {
   @Field({ nullable: true })
   @IsOptional()
   ipLimitTime?: number
+
+  @Field({ nullable: true })
+  @IsOptional()
+  displayIpAddress?: boolean
 
   @Field({ nullable: true })
   @IsOptional()
@@ -599,6 +617,23 @@ export class UpdateFormInput extends FormDetailInput {
   @Field({ nullable: true })
   @IsOptional()
   enableEmailNotification?: boolean
+
+  // Validated and normalized in UpdateFormResolver (see normalizeNotificationRecipients)
+  @Field(type => [String], { nullable: true })
+  @IsOptional()
+  notificationRecipients?: string[]
+
+  @Field({ nullable: true })
+  @IsOptional()
+  notificationReplyToRespondent?: boolean
+
+  @Field({ nullable: true })
+  @IsOptional()
+  notificationSubjectRespondent?: boolean
+
+  @Field({ nullable: true })
+  @IsOptional()
+  notificationSkipOwner?: boolean
 }
 
 @InputType()
@@ -844,6 +879,9 @@ export class ChoiceType {
 
   @Field({ nullable: true })
   isExpected?: boolean
+
+  @Field({ nullable: true })
+  limit?: number
 }
 
 @ObjectType()
@@ -859,6 +897,9 @@ export class PropertyType {
 
   @Field({ nullable: true })
   allowOther?: boolean
+
+  @Field({ nullable: true })
+  allowBlankOther?: boolean
 
   @Field({ nullable: true })
   allowMultiple?: boolean
@@ -957,6 +998,9 @@ export class FormSettingType {
   filterSpam?: boolean
 
   @Field({ nullable: true })
+  generatePseudonymId?: boolean
+
+  @Field({ nullable: true })
   allowArchive?: boolean
 
   @Field({ nullable: true })
@@ -989,6 +1033,9 @@ export class FormSettingType {
 
   @Field({ nullable: true })
   ipLimitTime?: number
+
+  @Field({ nullable: true })
+  displayIpAddress?: boolean
 
   @Field({ nullable: true })
   enableProgress?: boolean
@@ -1028,6 +1075,18 @@ export class FormSettingType {
 
   @Field({ nullable: true })
   enableEmailNotification?: boolean
+
+  @Field(type => [String], { nullable: true })
+  notificationRecipients?: string[]
+
+  @Field({ nullable: true })
+  notificationReplyToRespondent?: boolean
+
+  @Field({ nullable: true })
+  notificationSubjectRespondent?: boolean
+
+  @Field({ nullable: true })
+  notificationSkipOwner?: boolean
 
   @Field({ nullable: true })
   removeBranding?: boolean
@@ -1162,8 +1221,6 @@ export class FormType {
   @Field(type => FormSettingType, { nullable: true })
   settings?: FormSettings
 
-  //
-
   @Field(type => [FormFieldType], { nullable: true })
   drafts?: FormField[]
 
@@ -1220,6 +1277,15 @@ export class FormType {
 }
 
 @ObjectType()
+class PublicStripeAccountType {
+  @Field()
+  accountId: string
+
+  @Field()
+  publishableKey: string
+}
+
+@ObjectType()
 export class PublicFormType extends FormType {
   @Field(type => [FormFieldType], { nullable: true })
   fields: FormField[]
@@ -1227,8 +1293,12 @@ export class PublicFormType extends FormType {
   @Field(type => GraphQLJSONObject, { nullable: true })
   translations: FormModel['translations']
 
+  // What each active page app needs on the form page, keyed by app id
   @Field(type => GraphQLJSONObject, { nullable: true })
-  integrations?: Record<string, string>
+  integrations?: Record<string, Record<string, string>>
+
+  @Field(type => PublicStripeAccountType, { nullable: true })
+  stripe?: PublicStripeAccountType
 }
 
 @ObjectType()
@@ -1328,6 +1398,22 @@ export class FormIntegrationType {
 
   @Field(type => Number)
   status: IntegrationStatusEnum
+
+  // An OAuth2 account is connected
+  @Field({ nullable: true })
+  connected?: boolean
+
+  // The team connection it uses (IntegrationConnectionType)
+  @Field({ nullable: true })
+  connectionId?: string
+
+  // Masked end of the saved API key, e.g. `••••a1b2`
+  @Field({ nullable: true })
+  apiKeyHint?: string
+
+  // Submissions waiting for the integration to be reconnected
+  @Field({ nullable: true })
+  waitingCount?: number
 }
 
 @InputType()

@@ -3,17 +3,45 @@ import {
   SubmissionCategoryEnum,
   SubmissionStatusEnum
 } from '@heyform-inc/shared-types-enums'
-import { BadRequestException, Injectable } from '@nestjs/common'
+import { BadRequestException, Injectable, InternalServerErrorException } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
 import { Model } from 'mongoose'
 
 import { FormService } from './form.service'
 import { RedisService } from './redis.service'
-import { date, helper } from '@heyform-inc/utils'
-import { SubmissionModel } from '@model'
-import { getUpdateQuery } from '@utils'
+import { date, helper, nanoidCustomAlphabet } from '@heyform-inc/utils'
+import { SubmissionModel, clearFormAnalyticCache } from '@model'
+import { ChoiceLimit, getUpdateQuery } from '@utils'
 
 const { isValid } = helper
+const PSEUDONYM_ID_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
+const PSEUDONYM_ID_LENGTH = 8
+const PSEUDONYM_ID_MAX_ATTEMPTS = 5
+
+export function generatePseudonymId(): string {
+  const value = nanoidCustomAlphabet(PSEUDONYM_ID_ALPHABET, PSEUDONYM_ID_LENGTH)
+  return `${value.slice(0, 4)}-${value.slice(4)}`
+}
+
+interface MongoDuplicateError {
+  code?: number
+  keyPattern?: Record<string, unknown>
+  keyValue?: Record<string, unknown>
+}
+
+function isPseudonymIdCollision(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
+    return false
+  }
+
+  const { code, keyPattern, keyValue } = error as MongoDuplicateError
+
+  return (
+    code === 11000 &&
+    (keyPattern?.pseudonymId === 1 ||
+      Object.prototype.hasOwnProperty.call(keyValue || {}, 'pseudonymId'))
+  )
+}
 
 interface FindSubmissionOptions {
   formId: string
@@ -21,12 +49,24 @@ interface FindSubmissionOptions {
   labelId?: string
   page?: number
   limit?: number
+  // Load the respondent's IP address too
+  withIp?: boolean
 }
 
 interface UpdateCategoryOptions {
   formId: string
   submissionIds: string[]
   category: SubmissionCategoryEnum
+}
+
+// Matches a submission's answer to a field; otherOnly keeps answers with typed "Other" text.
+function answerMatch(fieldId: string, otherOnly: boolean) {
+  return {
+    $elemMatch: {
+      id: fieldId,
+      ...(otherOnly && { 'value.other': { $type: 'string', $ne: '' } })
+    }
+  }
 }
 
 @Injectable()
@@ -54,7 +94,8 @@ export class SubmissionService {
     category,
     labelId,
     page = 1,
-    limit = 30
+    limit = 30,
+    withIp = false
   }: FindSubmissionOptions): Promise<SubmissionModel[]> {
     const conditions: Record<string, any> = {
       formId,
@@ -71,6 +112,7 @@ export class SubmissionService {
 
     return this.submissionModel
       .find(conditions)
+      .select(withIp ? {} : { ip: 0 })
       .skip((page - 1) * limit)
       .limit(limit)
       .sort({
@@ -78,10 +120,10 @@ export class SubmissionService {
       })
   }
 
-  async countAllWithFieldId(formId: string, fieldId: string): Promise<number> {
+  async countAllWithFieldId(formId: string, fieldId: string, otherOnly = false): Promise<number> {
     return this.submissionModel.countDocuments({
       formId,
-      'answers.id': fieldId,
+      answers: answerMatch(fieldId, otherOnly),
       status: SubmissionStatusEnum.PUBLIC
     })
   }
@@ -90,13 +132,10 @@ export class SubmissionService {
     formId: string,
     fieldId: string,
     page = 1,
-    limit = 30
+    limit = 30,
+    otherOnly = false
   ): Promise<SubmissionModel[]> {
-    const answers = {
-      $elemMatch: {
-        id: fieldId as string
-      }
-    }
+    const answers = answerMatch(fieldId, otherOnly)
     const projections = {
       id: 1,
       answers,
@@ -256,30 +295,114 @@ export class SubmissionService {
 
   public async create(submission: SubmissionModel | any): Promise<string> {
     const result = await this.submissionModel.create(submission)
+    await clearFormAnalyticCache(this.redisService, submission.formId)
     return result.id
+  }
+
+  // Number of submissions that picked each limited choice, keyed by `${fieldId}:${choiceId}`.
+  // Spam is not counted, everything else is.
+  public async countByChoices(
+    formId: string,
+    choiceLimits: ChoiceLimit[]
+  ): Promise<Record<string, number>> {
+    const fieldIds = Array.from(new Set(choiceLimits.map(row => row.fieldId)))
+    const choiceIds = Array.from(new Set(choiceLimits.map(row => row.choiceId)))
+
+    const rows: Array<{ _id: { f: string; c: string }; count: number }> =
+      await this.submissionModel.aggregate([
+        {
+          $match: {
+            formId,
+            category: { $ne: SubmissionCategoryEnum.SPAM },
+            // Uses the { formId, answers.id, answers.value.value } index
+            answers: { $elemMatch: { id: { $in: fieldIds }, 'value.value': { $in: choiceIds } } }
+          }
+        },
+        { $unwind: '$answers' },
+        { $match: { 'answers.id': { $in: fieldIds } } },
+        { $unwind: '$answers.value.value' },
+        { $match: { 'answers.value.value': { $in: choiceIds } } },
+        {
+          $group: {
+            _id: { f: '$answers.id', c: '$answers.value.value' },
+            count: { $sum: 1 }
+          }
+        }
+      ])
+
+    return Object.fromEntries(rows.map(row => [`${row._id.f}:${row._id.c}`, row.count]))
   }
 
   public async createWithinQuota(
     submission: SubmissionModel | any,
-    quotaLimit?: number
+    quotaLimit?: number,
+    choiceLimits: ChoiceLimit[] = []
   ): Promise<string> {
-    if (!Number.isSafeInteger(quotaLimit) || quotaLimit! < 1) {
+    const hasQuota = Number.isSafeInteger(quotaLimit) && quotaLimit! >= 1
+
+    if (!hasQuota && choiceLimits.length < 1) {
       return this.create(submission)
     }
 
     // Serialize the authoritative Mongo count and insert. Unlike a second counter, this cannot
-    // drift when submissions are deleted, imported, or a write fails after reserving a slot.
+    // drift when submissions are deleted, imported, moved out of spam, or a write fails after
+    // reserving a slot.
     return this.redisService.withLock(`submission-quota:${submission.formId}`, '30s', async () => {
-      const count = await this.countInForm(submission.formId)
+      if (hasQuota) {
+        const count = await this.countInForm(submission.formId)
 
-      if (count >= quotaLimit!) {
-        throw new BadRequestException(
-          'The submission quota exceeds, new submissions are no longer accepted'
+        if (count >= quotaLimit!) {
+          throw new BadRequestException(
+            'The submission quota exceeds, new submissions are no longer accepted'
+          )
+        }
+      }
+
+      if (choiceLimits.length > 0) {
+        const counts = await this.countByChoices(submission.formId, choiceLimits)
+        const full = choiceLimits.find(
+          row => (counts[`${row.fieldId}:${row.choiceId}`] ?? 0) >= row.limit
         )
+
+        if (full) {
+          throw new BadRequestException(
+            `The option "${full.label}" is full, please choose another one`
+          )
+        }
       }
 
       return this.create(submission)
     })
+  }
+
+  public async createWithPseudonymWithinQuota(
+    submission: SubmissionModel | Record<string, unknown>,
+    quotaLimit?: number,
+    choiceLimits: ChoiceLimit[] = [],
+    generateId: () => string = generatePseudonymId
+  ): Promise<{ id: string; pseudonymId: string }> {
+    for (let attempt = 0; attempt < PSEUDONYM_ID_MAX_ATTEMPTS; attempt += 1) {
+      const pseudonymId = generateId()
+
+      try {
+        const id = await this.createWithinQuota(
+          {
+            ...submission,
+            pseudonymId
+          },
+          quotaLimit,
+          choiceLimits
+        )
+
+        return { id, pseudonymId }
+      } catch (error) {
+        if (!isPseudonymIdCollision(error)) {
+          throw error
+        }
+      }
+    }
+
+    throw new InternalServerErrorException('Failed to generate a unique pseudonym ID')
   }
 
   public async maskAsPrivate(formId: string, submissionIds?: string[]): Promise<boolean> {
@@ -359,7 +482,7 @@ export class SubmissionService {
     return this.submissionModel.find(conditions)
   }
 
-  async findAllByForm(formId: string): Promise<SubmissionModel[]> {
+  async findAllByForm(formId: string, withIp = false): Promise<SubmissionModel[]> {
     let submissions = []
     const limit = 1000
     const submissionCount = await this.count({
@@ -370,7 +493,8 @@ export class SubmissionService {
       submissions = await this.findAll({
         formId,
         page: 1,
-        limit
+        limit,
+        withIp
       })
     } else {
       const promises = []
@@ -381,7 +505,8 @@ export class SubmissionService {
           this.findAll({
             formId,
             page: i,
-            limit
+            limit,
+            withIp
           })
         )
       }
@@ -423,7 +548,8 @@ export class SubmissionService {
         $set: getUpdateQuery(updates, 'answers.$', false)
       }
     )
-    return result.acknowledged
+    // Acknowledged even when nothing matched, e.g. the submission was deleted meanwhile
+    return result.matchedCount > 0
   }
 
   async analytic(formId: string, startAt: number, endAt: number) {

@@ -1,4 +1,4 @@
-import { FieldKindEnum } from '@heyform-inc/shared-types-enums'
+import { AnswerValue, FieldKindEnum } from '@heyform-inc/shared-types-enums'
 import { InjectQueue } from '@nestjs/bull'
 import { Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
@@ -9,9 +9,20 @@ import { FormService } from './form.service'
 import { RedisService } from './redis.service'
 import { SubmissionService } from './submission.service'
 import { FORM_REPORT_RATE } from '@environments'
-import { flattenFields } from '@heyform-inc/answer-utils'
+import { OTHER_CHOICE_ID, flattenFields } from '@heyform-inc/answer-utils'
 import { helper } from '@heyform-inc/utils'
 import { FormReportModel, FormReportResponse } from '@model'
+import { OTHER_REPORT_FIELD_KINDS } from '@utils'
+
+// An optional question the respondent skipped is stored as '' (or no choices), not left out.
+// It isn't an answer, so it mustn't count as a response or as a rating of 0.
+function isAnswered(value: AnswerValue): boolean {
+  if (helper.isPlainObject(value) && helper.isArray(value.value)) {
+    return value.value.length > 0 || helper.isString(value.other)
+  }
+
+  return helper.isValid(value)
+}
 
 @Injectable()
 export class FormReportService {
@@ -64,7 +75,7 @@ export class FormReportService {
     for (const field of fields) {
       const answers = submissions
         .map(submission => submission.answers.find(answer => answer.id === field.id))
-        .filter(Boolean)
+        .filter(answer => answer && isAnswered(answer.value))
       const count = answers.length
 
       if (count < 1) {
@@ -78,12 +89,10 @@ export class FormReportService {
         average: 0,
         chooses: []
       }
+      // "Other" answers, typed or left blank, are counted beside the options.
+      let otherCount = 0
 
       for (const answer of answers) {
-        if (helper.isNil(answer.value)) {
-          continue
-        }
-
         switch (field.kind as any) {
           case FieldKindEnum.YES_NO:
           case FieldKindEnum.MULTIPLE_CHOICE:
@@ -93,10 +102,12 @@ export class FormReportService {
             const choices = field.properties.choices
 
             if (helper.isValidArray(choices)) {
-              let values = answer.value.value
+              let values = answer.value.value || []
 
               if (answer.kind === FieldKindEnum.YES_NO) {
                 values = [answer.value]
+              } else if (helper.isString(answer.value.other)) {
+                otherCount += 1
               }
 
               response.chooses = choices!.map(choice => {
@@ -120,6 +131,11 @@ export class FormReportService {
             response.chooses[value] = (response.chooses[value] || 0) + 1
             break
         }
+      }
+
+      // Always written, even at zero, so a report without it is one built before "Other" was counted.
+      if (OTHER_REPORT_FIELD_KINDS.includes(field.kind)) {
+        response.chooses.push({ id: OTHER_CHOICE_ID, count: otherCount } as any)
       }
 
       response.average = parseFloat((response.average / response.count).toFixed(1))

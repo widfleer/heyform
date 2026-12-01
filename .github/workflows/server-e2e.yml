@@ -3,32 +3,9 @@ name: Server E2E
 on:
   push:
     branches: [next, main]
-    paths:
-      - 'packages/server/**'
-      - 'packages/shared-types-enums/**'
-      - 'packages/utils/**'
-      - 'packages/answer-utils/**'
-      - 'packages/form-renderer/**'
-      - 'packages/webapp/**'
-      - 'package.json'
-      - 'pnpm-workspace.yaml'
-      - 'scripts/build-shared.js'
-      - 'pnpm-lock.yaml'
-      - '.github/workflows/server-e2e.yml'
   pull_request:
     branches: [next, main]
-    paths:
-      - 'packages/server/**'
-      - 'packages/shared-types-enums/**'
-      - 'packages/utils/**'
-      - 'packages/answer-utils/**'
-      - 'packages/form-renderer/**'
-      - 'packages/webapp/**'
-      - 'package.json'
-      - 'pnpm-workspace.yaml'
-      - 'scripts/build-shared.js'
-      - 'pnpm-lock.yaml'
-      - '.github/workflows/server-e2e.yml'
+  merge_group:
   workflow_dispatch:
 
 concurrency:
@@ -63,6 +40,7 @@ jobs:
       # Test-only secrets — never use these outside CI.
       SESSION_KEY: ci-session-key-32-chars-aaaaaaaa
       FORM_ENCRYPTION_KEY: ci-form-encryption-key-32-chars-aa
+      STRIPE_CONNECT_SECRET_KEY: whsec_ci_e2e
       MONGO_URI: mongodb://127.0.0.1:27017/heyform_e2e
       REDIS_HOST: 127.0.0.1
       REDIS_PORT: '6379'
@@ -81,11 +59,14 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'pnpm'
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Build shared packages
+        run: pnpm build:shared
 
       - name: Run shared and frontend regression tests
         run: |

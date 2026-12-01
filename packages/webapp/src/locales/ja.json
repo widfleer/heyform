@@ -35,6 +35,10 @@
     "pt-br": {
       "original": "Português (Brasil)",
       "translated": "ブラジルポルトガル語"
+    },
+    "es": {
+      "original": "Español",
+      "translated": "スペイン語"
     }
   },
   "timezones": {
@@ -842,6 +846,7 @@
       "subHeadline": "オンラインでフォームを共有して、より多くのオーディエンスを引き付けましょう。",
       "inbox": "受信箱",
       "spam": "スパム",
+      "archive": "アーカイブ",
       "view": "表示",
       "downloadCSV": "CSV をダウンロード",
       "maximize": "表を最大化",
@@ -1136,6 +1141,11 @@
           "placeholder": "ここにリダイレクトURLを入力してください。例：https://example.com",
           "invalidUrl": "無効なリダイレクトURL"
         },
+        "pseudonymId": {
+          "headline": "仮名ID",
+          "subHeadline": "一意の回答IDを生成し、送信後に表示します。",
+          "column": "回答ID"
+        },
         "progressBar": {
           "headline": "進捗バー",
           "subHeadline": "回答者がフォームの完了までどれくらいかを簡単に把握できるようにします。"
@@ -1175,6 +1185,10 @@
           "times": "回数",
           "inEvery": "毎"
         },
+        "displayIpAddress": {
+          "headline": "回答者の IP アドレスを表示",
+          "subHeadline": "提出リスト、CSV エクスポート、Webhook に各回答者の IP アドレスを表示します。"
+        },
         "quotaLimit": {
           "headline": "提出数の制限",
           "subHeadline": "これは、フォームで許可される特定の総提出数を設定することができます。",
@@ -1208,6 +1222,25 @@
         "respondent": {
           "headline": "回答者へのメール通知",
           "subHeadline": "フォーム送信後、カスタムテキストのメールを回答者に送信します。"
+        },
+        "recipients": {
+          "headline": "追加の受信者",
+          "subHeadline": "HeyForm アカウントがなくても、回答をこれらのアドレスにもメールで送信します。1 行に 1 アドレス、最大 {{max}} 件。",
+          "placeholder": "name@example.com",
+          "invalid": "{{email}} は有効なメールアドレスではありません",
+          "tooMany": "受信者は最大 {{max}} 件まで追加できます"
+        },
+        "replyToRespondent": {
+          "headline": "回答者に返信",
+          "subHeadline": "通知メールへの返信は、回答者が最初の有効なメール回答に入力したアドレスに送信されます。"
+        },
+        "subjectRespondent": {
+          "headline": "件名に回答者を表示",
+          "subHeadline": "回答者の名前（最初の氏名または短いテキストの回答）をメールの件名に追加します。"
+        },
+        "skipOwner": {
+          "headline": "自分にはメールしない",
+          "subHeadline": "追加の受信者が設定されている場合、自分宛てのコピーを送信しません。受信者がいない場合は引き続きメールが届きます。"
         }
       },
       "protection": {
@@ -1254,6 +1287,7 @@
         "website": "ウェブサイト",
         "inputTable": "入力テーブル",
         "submitDate": "提出日",
+        "ipAddress": "IP アドレス",
         "hiddenFields": "非表示フィールド",
         "contactInfo": "連絡先情報",
         "choices": "選択肢",
@@ -1272,6 +1306,10 @@
       "sidebar": {
         "questions": "質問",
         "addQuestion": "質問を追加",
+        "collapseQuestions": "質問を折りたたむ",
+        "expandQuestions": "質問を展開",
+        "hideSettings": "設定パネルを非表示",
+        "showSettings": "設定パネルを表示",
         "endings": "エンディング",
         "addEndingTip": "新しいエンディングを追加します。複数のエンディングを作成し、どれを見るかを決定するロジックを実装できます。"
       },
@@ -1302,6 +1340,9 @@
         "defaultCountry": "デフォルトの国",
         "buttonText": "ボタンテキスト",
         "redirect": "完了後にリダイレクト",
+        "discardSubmission": "回答を保存しない",
+        "discardSubmissionDescription": "ここで終了した回答は保存されません。通知、Webhook、連携は実行されず、回答数の上限にも含まれません。",
+        "discardSubmissionFirstEnding": "これは最初のエンディングです。他のエンディングにジャンプしない経路もここで終了し、保存されません。",
         "shape": "形状",
         "star": "星",
         "heart": "ハート",

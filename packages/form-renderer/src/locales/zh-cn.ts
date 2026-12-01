@@ -46,6 +46,7 @@ export default {
   'Start date is not valid': '开始日期无效',
   'End date is not valid': '结束日期无效',
   'End date must be after start date': '结束日期必须在开始日期之后',
+  'Response ID': '回答 ID',
   'Thank you!': '谢谢！',
   'Thanks for completing this form. Now create your own form.':
     '感谢您完成此表单。现在创建您自己的表单。',
@@ -65,7 +66,7 @@ export default {
   'Name on card': '卡上的姓名',
   'Card number': '卡号',
   'Expiry date': '到期日期',
-  '{{number}}% answered': '已回答 {{number}}%',
+  '{{number}}% completed': '已完成 {{number}}%',
   'Please enter a valid mobile phone number': '请输入有效的手机号码',
   'Please enter a valid email address': '请输入有效的电子邮件地址',
   'Please enter a valid url': '请输入有效的网址',

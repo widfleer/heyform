@@ -27,7 +27,7 @@ export class UpdateUserInput {
   @IsOptional()
   restoreGravatar?: boolean
 
-  @Field({ nullable: true })
+  @Field(type => String, { nullable: true })
   @IsOptional()
   lang?: UserLangEnum
 }
@@ -85,7 +85,7 @@ export class UserDetailType {
   @Field({ nullable: true })
   avatar?: string
 
-  @Field({ nullable: true })
+  @Field(type => String, { nullable: true })
   lang?: UserLangEnum
 
   @Field()
@@ -93,6 +93,11 @@ export class UserDetailType {
 
   @Field()
   isSocialAccount: boolean
+
+  // The identity provider owns the name (OIDC_SYNC_NAME). Only userDetail resolves it; other
+  // queries returning this type, like projectMembers, leave it null.
+  @Field({ nullable: true })
+  isNameManaged?: boolean
 
   @Field({ nullable: true })
   isDeletionScheduled?: boolean

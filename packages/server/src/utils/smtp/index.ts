@@ -1,4 +1,4 @@
-import * as nodemailer from 'nodemailer'
+import nodemailer from 'nodemailer'
 
 export interface SmtpOptions {
   host: string
@@ -17,6 +17,7 @@ export interface SmtpMessage {
   to: string
   subject: string
   html: string
+  replyTo?: string
 }
 
 export async function smtpSendMail(

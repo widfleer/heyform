@@ -1,8 +1,8 @@
 import { AnswerValue, FieldKindEnum, FormField } from '@heyform-inc/shared-types-enums'
-import dayjs from 'dayjs'
 
-import { helper } from '@heyform-inc/utils'
+import { helper, type } from '@heyform-inc/utils'
 
+import dayjs from './dayjs'
 import { FieldsToValidateRules, fieldsToValidateRules } from './fields-to-validate-rules'
 import { isDate, isMobilePhone } from './helper'
 
@@ -162,7 +162,8 @@ function validateText(rule: FieldsToValidateRules, value: AnswerValue) {
 }
 
 function validateNumber(rule: FieldsToValidateRules, value: AnswerValue) {
-  if (!helper.isNumeric(String(value))) {
+  // A number or numeric text. String(value) would let [3] through and store an array.
+  if (!helper.isNumeric(value)) {
     throw new ValidateError({
       id: rule.id,
       kind: rule.kind,
@@ -260,7 +261,20 @@ function validateMultipleChoice(rule: FieldsToValidateRules, value: AnswerValue)
     value.value = []
   }
 
-  if (value.value.length < 1 && helper.isEmpty(value?.other)) {
+  // "Other" is typed text; anything else would be stored and rendered as-is
+  if (!helper.isNil(value?.other) && !helper.isString(value.other)) {
+    throw new ValidateError({
+      id: rule.id,
+      kind: rule.kind,
+      title: rule.title,
+      message: 'Other value must be text'
+    })
+  }
+
+  // A blank "Other" is an answer only on questions that allow it.
+  const isBlankOther = !!(rule.allowOther && rule.allowBlankOther && value?.other === '')
+
+  if (value.value.length < 1 && helper.isEmpty(value?.other) && !isBlankOther) {
     throw new ValidateError({
       id: rule.id,
       kind: rule.kind,
@@ -281,7 +295,9 @@ function validateMultipleChoice(rule: FieldsToValidateRules, value: AnswerValue)
       })
     }
   } else {
-    if (!(helper.isNil(value?.other) || (isOtherExists = helper.isValid(value?.other)))) {
+    isOtherExists = isBlankOther || helper.isValid(value?.other)
+
+    if (!helper.isNil(value?.other) && !isOtherExists) {
       throw new ValidateError({
         id: rule.id,
         kind: rule.kind,
@@ -330,7 +346,12 @@ function validateMultipleChoice(rule: FieldsToValidateRules, value: AnswerValue)
 }
 
 function validateRating(rule: FieldsToValidateRules, value: AnswerValue) {
-  if (!validateInt(value, 1, rule.total!)) {
+  // parseInt() alone accepts "3abc", "0x3", "3.9" and [3]
+  if (
+    !helper.isNumeric(value) ||
+    !Number.isInteger(Number(value)) ||
+    !validateInt(value, 1, rule.total!)
+  ) {
     throw new ValidateError({
       id: rule.id,
       kind: rule.kind,
@@ -388,10 +409,11 @@ function validateDateRange(rule: FieldsToValidateRules, value: AnswerValue) {
     })
   }
 
-  const start = dayjs(value.start, rule.format!)
-  const end = dayjs(value.end, rule.format!)
+  // rule.format already includes the time token when the field allows it.
+  const start = dayjs(value.start, rule.format!, true)
+  const end = dayjs(value.end, rule.format!, true)
 
-  if (end.isBefore(start)) {
+  if (start.isValid() && end.isValid() && end.isBefore(start)) {
     throw new ValidateError({
       id: rule.id,
       kind: rule.kind,
@@ -402,6 +424,11 @@ function validateDateRange(rule: FieldsToValidateRules, value: AnswerValue) {
 }
 
 function validateFile(rule: FieldsToValidateRules, value: AnswerValue) {
+  // A chosen file is validated before upload; JSON can't be a File, so the server still needs a URL.
+  if (type(value) === 'file') {
+    return
+  }
+
   let url: unknown = value
 
   if (helper.isObject(value)) {
@@ -435,7 +462,24 @@ function validateFile(rule: FieldsToValidateRules, value: AnswerValue) {
   }
 }
 
+// Every part of a compound answer is typed text (or left out)
+function validateTextParts(rule: FieldsToValidateRules, value: AnswerValue, keys: string[]) {
+  if (
+    !helper.isObject(value) ||
+    keys.some(key => !helper.isNil(value[key]) && !helper.isString(value[key]))
+  ) {
+    throw new ValidateError({
+      id: rule.id,
+      kind: rule.kind,
+      title: rule.title,
+      message: 'This field must contain text'
+    })
+  }
+}
+
 function validateFullName(rule: FieldsToValidateRules, value: AnswerValue) {
+  validateTextParts(rule, value, ['firstName', 'lastName'])
+
   if (helper.isEmpty(value.firstName)) {
     throw new ValidateError({
       id: rule.id,
@@ -456,6 +500,8 @@ function validateFullName(rule: FieldsToValidateRules, value: AnswerValue) {
 }
 
 function validateAddress(rule: FieldsToValidateRules, value: AnswerValue) {
+  validateTextParts(rule, value, ['address1', 'address2', 'city', 'state', 'zip', 'country'])
+
   if (helper.isEmpty(value.address1)) {
     throw new ValidateError({
       id: rule.id,
@@ -564,7 +610,7 @@ function validatePayment(rule: FieldsToValidateRules, value: AnswerValue) {
 
 function validateInt(value: any, min?: number, max?: number): boolean {
   const int = parseInt(value)
-  return (max ? int <= max : true) && int >= (min || 0)
+  return (max ? int <= max : true) && (helper.isNil(min) || int >= min!)
 }
 
 function validateLength(value: AnswerValue, min?: number, max?: number): boolean {
@@ -582,8 +628,19 @@ function validateLegalTerms(rule: FieldsToValidateRules, value: AnswerValue): vo
   }
 }
 
+function isTableCell(cell: unknown): boolean {
+  return (
+    helper.isNil(cell) || helper.isString(cell) || helper.isNumber(cell) || helper.isBoolean(cell)
+  )
+}
+
 function validateInputTable(rule: FieldsToValidateRules, value: AnswerValue): void {
-  if (!helper.isArray(value) || !value.every(row => helper.isPlainObject(row))) {
+  if (
+    !helper.isArray(value) ||
+    !value.every(
+      row => helper.isPlainObject(row) && Object.values(row).every(cell => isTableCell(cell))
+    )
+  ) {
     throw new ValidateError({
       id: rule.id,
       kind: rule.kind,

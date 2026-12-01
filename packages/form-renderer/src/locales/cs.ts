@@ -46,6 +46,7 @@ export default {
   'Start date is not valid': 'Datum začátku není platné',
   'End date is not valid': 'Datum konce není platné',
   'End date must be after start date': 'Datum konce musí být po datu začátku',
+  'Response ID': 'ID odpovědi',
   'Thank you!': 'Děkujeme!',
   'Thanks for completing this form. Now create your own form.':
     'Děkujeme za vyplnění formuláře. Nyní můžete vyplnit vlastní.',
@@ -66,7 +67,7 @@ export default {
   'Name on card': 'Jméno na kartě',
   'Card number': 'Číslo karty',
   'Expiry date': 'Datum platnosti',
-  '{{number}}% answered': '{{number}}% vyplněno',
+  '{{number}}% completed': '{{number}}% vyplněno',
   'Please enter a valid mobile phone number': 'Zadejte platné číslo mobilního telefonu',
   'Please enter a valid email address': 'Zadejte platnou e-mailovou adresu',
   'Please enter a valid url': 'Zadejte platnou URL adresu',

@@ -46,6 +46,7 @@ export default {
   'Start date is not valid': 'Başlangıç tarihi geçerli değil',
   'End date is not valid': 'Bitiş tarihi geçerli değil',
   'End date must be after start date': 'Bitiş tarihi başlangıç tarihinden sonra olmalıdır',
+  'Response ID': 'Yanıt kimliği',
   'Thank you!': 'Teşekkürler!',
   'Thanks for completing this form. Now create your own form.':
     'Bu formu doldurduğunuz için teşekkürler. Şimdi kendi formunuzu oluşturun.',
@@ -66,7 +67,7 @@ export default {
   'Name on card': 'Karttaki isim',
   'Card number': 'Kart numarası',
   'Expiry date': 'Son kullanma tarihi',
-  '{{number}}% answered': '%{{number}} yanıtlandı',
+  '{{number}}% completed': '%{{number}} tamamlandı',
   'Please enter a valid mobile phone number': 'Lütfen geçerli bir cep telefonu numarası girin',
   'Please enter a valid email address': 'Lütfen geçerli bir e-posta adresi girin',
   'Please enter a valid url': 'Lütfen geçerli bir URL girin',

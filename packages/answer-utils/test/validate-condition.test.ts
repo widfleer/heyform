@@ -1,7 +1,7 @@
 import { ComparisonEnum, FieldKindEnum, FormField } from '@heyform-inc/shared-types-enums'
 import { expect, test } from 'vitest'
 
-import { validateCondition } from '../src'
+import { OTHER_CHOICE_ID, validateCondition } from '../src'
 
 test('validate text condition', () => {
   const field: FormField = {
@@ -40,6 +40,27 @@ test('validate text condition', () => {
 
   for (const comparison of comparisons) {
     expect(validateCondition(field, comparison, comparison.values)).toBe(true)
+  }
+})
+
+test('validate text condition on an unanswered field', () => {
+  const field: FormField = {
+    id: 'id_short_text',
+    title: 'Short Text',
+    kind: FieldKindEnum.SHORT_TEXT
+  }
+
+  for (const values of [{}, { id_short_text: undefined }, { id_short_text: null }]) {
+    const check = (comparison: ComparisonEnum, expected: string) =>
+      validateCondition(field, { comparison, expected } as any, values as any)
+
+    expect(check(ComparisonEnum.CONTAINS, 'n')).toBe(false)
+    expect(check(ComparisonEnum.CONTAINS, 'null')).toBe(false)
+    expect(check(ComparisonEnum.DOES_NOT_CONTAIN, 'n')).toBe(true)
+    expect(check(ComparisonEnum.STARTS_WITH, 'un')).toBe(false)
+    expect(check(ComparisonEnum.STARTS_WITH, 'nu')).toBe(false)
+    expect(check(ComparisonEnum.ENDS_WITH, 'ed')).toBe(false)
+    expect(check(ComparisonEnum.ENDS_WITH, 'll')).toBe(false)
   }
 })
 
@@ -307,6 +328,41 @@ test('validate multiple choice condition with undefined', () => {
   }
 })
 
+test('a rule naming "Other" matches any Other answer, typed or not', () => {
+  const field: FormField = {
+    id: 'choice',
+    kind: FieldKindEnum.MULTIPLE_CHOICE,
+    properties: {
+      allowMultiple: true,
+      allowOther: true,
+      choices: [
+        { id: '_a', label: 'A' },
+        { id: '_b', label: 'B' }
+      ]
+    }
+  }
+  const check = (comparison: ComparisonEnum, expected: unknown, value: unknown) =>
+    validateCondition(field, { comparison, expected } as any, { choice: value } as any)
+
+  for (const other of ['Anything', '']) {
+    expect(check(ComparisonEnum.IS, OTHER_CHOICE_ID, { value: [], other })).toBe(true)
+    expect(check(ComparisonEnum.IS, [OTHER_CHOICE_ID], { value: [], other })).toBe(true)
+    expect(check(ComparisonEnum.IS_NOT, OTHER_CHOICE_ID, { value: [], other })).toBe(false)
+    expect(check(ComparisonEnum.CONTAINS, [OTHER_CHOICE_ID], { value: ['_a'], other })).toBe(true)
+    expect(check(ComparisonEnum.IS, ['_a', OTHER_CHOICE_ID], { value: ['_a'], other })).toBe(true)
+  }
+
+  expect(check(ComparisonEnum.IS, OTHER_CHOICE_ID, { value: ['_a'] })).toBe(false)
+  expect(check(ComparisonEnum.IS, OTHER_CHOICE_ID, undefined)).toBe(false)
+  expect(check(ComparisonEnum.IS_NOT, OTHER_CHOICE_ID, { value: ['_a'] })).toBe(true)
+  expect(check(ComparisonEnum.DOES_NOT_CONTAIN, [OTHER_CHOICE_ID], { value: ['_a'] })).toBe(true)
+  // An option rule never matches an Other answer.
+  expect(check(ComparisonEnum.IS, '_a', { value: [], other: 'Anything' })).toBe(false)
+  // Rules written against the typed text keep comparing it.
+  expect(check(ComparisonEnum.IS, 'Anything', { value: [], other: 'Anything' })).toBe(true)
+  expect(check(ComparisonEnum.IS, 'Anything', { value: [], other: 'Else' })).toBe(false)
+})
+
 test('validate multiple choice with other condition', () => {
   const field: FormField = {
     id: 'id_multiple_choice',
@@ -464,4 +520,19 @@ test('validate number condition', () => {
   for (const comparison of comparisons) {
     expect(validateCondition(field, comparison, comparison.values)).toBe(true)
   }
+})
+
+test('an unanswered date is never treated as today', () => {
+  const field: FormField = {
+    id: 'id_date',
+    title: 'Date',
+    kind: FieldKindEnum.DATE
+  }
+  const check = (comparison: ComparisonEnum, expected: string) =>
+    validateCondition(field, { comparison, expected }, { id_date: undefined } as any)
+
+  expect(check(ComparisonEnum.IS_BEFORE, '2999-01-01')).toBe(false)
+  expect(check(ComparisonEnum.IS_AFTER, '1990-01-01')).toBe(false)
+  expect(check(ComparisonEnum.IS, '2999-01-01')).toBe(false)
+  expect(check(ComparisonEnum.IS_NOT, '2999-01-01')).toBe(true)
 })

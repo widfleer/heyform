@@ -18,7 +18,8 @@ import {
   OIDC_CLIENT_AUTH_METHOD,
   OIDC_CLIENT_ID,
   OIDC_CLIENT_SECRET,
-  OIDC_ISSUER
+  OIDC_ISSUER,
+  OIDC_SYNC_NAME
 } from '@environments'
 import { helper } from '@heyform-inc/utils'
 import { UserSocialAccountModel } from '@model'
@@ -30,7 +31,8 @@ import {
   appleLoginUrl,
   appleUserInfo,
   googleLoginUrl,
-  googleUserInfo
+  googleUserInfo,
+  isDuplicateEmailError
 } from '@utils'
 
 export type SocialLoginKind = SocialLoginTypeEnum | typeof OIDC_LOGIN_KIND
@@ -169,6 +171,21 @@ export class SocialLoginService {
     })
   }
 
+  // Whether the identity provider owns this user's name (OIDC_SYNC_NAME). Once OIDC login is
+  // switched off, nothing would refresh it, so it's editable again.
+  async isNameManaged(userId: string): Promise<boolean> {
+    if (!OIDC_SYNC_NAME || DISABLE_LOGIN_WITH_OIDC) {
+      return false
+    }
+
+    const account = await this.userSocialAccountModel.findOne({
+      kind: OIDC_LOGIN_KIND,
+      userId
+    })
+
+    return helper.isValid(account)
+  }
+
   async authCallback(
     kind: SocialLoginKind,
     code: string,
@@ -182,6 +199,7 @@ export class SocialLoginService {
 
     // Check if user social account exists
     let userId: string | undefined
+    let isNewUser = false
 
     if (kind === SocialLoginTypeEnum.GOOGLE_ONE_TAP) {
       kind = SocialLoginTypeEnum.GOOGLE
@@ -195,24 +213,14 @@ export class SocialLoginService {
       const isOidc = kind === OIDC_LOGIN_KIND
       const hasVerifiedEmail = Boolean(userInfo.user.email) && userInfo.emailVerified === true
 
-      if (isOidc && !hasVerifiedEmail) {
-        throw new BadRequestException('OIDC provider must return a verified email address')
+      if (!hasVerifiedEmail) {
+        throw new BadRequestException('Social login provider must return a verified email address')
       }
+
+      const email = userInfo.user.email!
 
       // Check if user exists
-      if (userInfo.user.email) {
-        const existUser = await this.userService.findByEmail(userInfo.user.email)
-
-        if (existUser) {
-          userId = existUser.id
-
-          if (isOidc && !existUser.isEmailVerified) {
-            await this.userService.update(existUser.id, {
-              isEmailVerified: true
-            })
-          }
-        }
-      }
+      userId = await this.linkUserByEmail(email)
 
       // Create new user
       if (!userId) {
@@ -220,13 +228,21 @@ export class SocialLoginService {
           throw new BadRequestException('Error: Registration is disabled')
         }
 
-        if (userInfo.user.email && (!isOidc || userInfo.emailVerified === true)) {
-          // @ts-ignore
-          userInfo.user.isEmailVerified = true
-        }
+        // @ts-ignore
+        userInfo.user.isEmailVerified = true
 
-        // Create new user
-        userId = await this.userService.create(userInfo.user)
+        try {
+          userId = await this.userService.create(userInfo.user)
+          isNewUser = true
+        } catch (error) {
+          // Another sign-up or login took the address after the check above: use that account,
+          // as if it had been there first
+          userId = isDuplicateEmailError(error) ? await this.linkUserByEmail(email) : undefined
+
+          if (!userId) {
+            throw error
+          }
+        }
       }
 
       await this.create({
@@ -236,6 +252,39 @@ export class SocialLoginService {
       })
     }
 
+    if (kind === OIDC_LOGIN_KIND && OIDC_SYNC_NAME && !isNewUser) {
+      await this.syncOidcName(userId!, userInfo.providerName)
+    }
+
     return userId
+  }
+
+  // The ID of the user with this email, marked verified now that the provider has verified it
+  private async linkUserByEmail(email: string): Promise<string | undefined> {
+    const existUser = await this.userService.findByEmail(email)
+
+    if (!existUser) {
+      return
+    }
+
+    if (!existUser.isEmailVerified) {
+      await this.userService.update(existUser.id, {
+        isEmailVerified: true
+      })
+    }
+
+    return existUser.id
+  }
+
+  private async syncOidcName(userId: string, providerName?: string): Promise<void> {
+    if (!providerName) {
+      return
+    }
+
+    const user = await this.userService.findById(userId)
+
+    if (user && user.name !== providerName) {
+      await this.userService.update(userId, { name: providerName })
+    }
   }
 }

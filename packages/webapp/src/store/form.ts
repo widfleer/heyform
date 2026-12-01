@@ -10,7 +10,7 @@ import { helper } from '@heyform-inc/utils'
 import { immer } from 'zustand/middleware/immer'
 
 import { TypeNumberValue } from '@/components'
-import { APP_STATUS_ENUM, DEFAULT_EMBED_CONFIGS } from '@/consts'
+import { APP_STATUS_ENUM, DEFAULT_EMBED_CONFIGS, INTEGRATION_STATUS_ENUM } from '@/consts'
 import { DEFAULT_LNG } from '@/i18n'
 import {
   AppType,
@@ -26,6 +26,12 @@ interface TempSettings extends FormSettings {
   endDate?: Dayjs
   _timeLimit?: TypeNumberValue
   _ipLimitTime?: TypeNumberValue
+  enableEmailNotification?: boolean
+  notificationRecipients?: string[]
+  notificationReplyToRespondent?: boolean
+  notificationSubjectRespondent?: boolean
+  notificationSkipOwner?: boolean
+  _notificationRecipients?: string
   captcha?: string
   enableRespondentNotification?: boolean
 }
@@ -78,7 +84,12 @@ const computeState = (state: FormStoreType): ComputedStoreType => {
 
     let status = APP_STATUS_ENUM.PENDING
 
-    if (helper.isValid(integration?.config)) {
+    // Connecting an OAuth2 account creates a pending integration with no
+    // config; it counts as set up once its settings are saved
+    if (
+      helper.isValid(integration?.config) ||
+      (integration && integration.status !== INTEGRATION_STATUS_ENUM.PERMITTED)
+    ) {
       status = APP_STATUS_ENUM.ACTIVE
     }
 
@@ -151,6 +162,10 @@ export const useFormStore = create<FormStoreType>()(
 
             if (tempSettings.ipLimitTime) {
               tempSettings._ipLimitTime = parseDuration(tempSettings.ipLimitTime)
+            }
+
+            if (helper.isValidArray(tempSettings.notificationRecipients)) {
+              tempSettings._notificationRecipients = tempSettings.notificationRecipients!.join('\n')
             }
 
             state.tempSettings = tempSettings

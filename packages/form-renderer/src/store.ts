@@ -6,16 +6,15 @@ import type {
   Logic,
   Variable
 } from '@heyform-inc/shared-types-enums'
-import { QUESTION_FIELD_KINDS } from '@heyform-inc/shared-types-enums'
 import { useContext } from 'react'
 
 import {
   LRU,
   LRUMemoryStore,
+  calculateProgress,
   createStoreContext,
   createStoreReducer,
   isFile,
-  progressPercentage,
   replaceHTML,
   validateLogicField
 } from './utils'
@@ -115,6 +114,10 @@ export interface IStripe {
   accountId: string
 }
 
+export interface ISubmitResult {
+  pseudonymId?: string
+}
+
 export interface IState {
   formId: string
   instanceId: string
@@ -135,6 +138,7 @@ export interface IState {
   settings?: FormSettings
   percentage: number
   questionCount: number
+  passedFieldIds: string[]
   scrollIndex?: number
   scrollTo?: ScrollDestination
   isScrollNextDisabled?: boolean
@@ -142,6 +146,7 @@ export interface IState {
   isSubmitTouched?: boolean
   isStarted?: boolean
   isSubmitted?: boolean
+  pseudonymId?: string
   isSidebarOpen?: boolean
   reportAbuseURL?: string
   locale: string
@@ -152,7 +157,11 @@ export interface IState {
   logo?: string
   theme: FormTheme
   stripe?: IStripe
-  onSubmit?: (values: Record<string, any>, isPartial?: boolean, stripe?: IStripe) => Promise<void>
+  onSubmit?: (
+    values: Record<string, any>,
+    isPartial?: boolean,
+    stripe?: IStripe
+  ) => Promise<ISubmitResult | void>
 }
 
 const actions: any = {
@@ -183,8 +192,7 @@ const actions: any = {
       newValues
     )
 
-    const questionCount = fields.filter(f => QUESTION_FIELD_KINDS.includes(f.kind)).length
-    const percentage = progressPercentage(Object.keys(newValues).length, questionCount)
+    const { questionCount, percentage } = calculateProgress(fields, newValues, state.passedFieldIds)
 
     const isTouched = validateLogicField(fields[state.scrollIndex!], state.jumpFieldIds, values)
     const isScrollNextDisabled = !isTouched || state.scrollIndex! >= fields.length - 1
@@ -216,11 +224,12 @@ const actions: any = {
 
   setIsSubmitTouched: (state: IState, { isSubmitTouched }: any) => ({ ...state, isSubmitTouched }),
 
-  setIsSubmitted: (state: IState, { isSubmitted, thankYouFieldId }: any) => ({
+  setIsSubmitted: (state: IState, { isSubmitted, thankYouFieldId, pseudonymId }: any) => ({
     ...state,
     isSubmitted,
     isSidebarOpen: false,
-    thankYouFieldId
+    thankYouFieldId,
+    pseudonymId
   }),
 
   setIsSidebarOpen: (state: IState, { isSidebarOpen }: any) => ({ ...state, isSidebarOpen }),
@@ -285,9 +294,17 @@ const actions: any = {
       variables
     )
 
+    // Empty when moving backwards, and spans every question a question list jump skips over.
+    const passedFields = fields.slice(state.scrollIndex, scrollIndex)
+    const passedFieldIds = [...new Set([...state.passedFieldIds, ...passedFields.map(f => f.id)])]
+    const { questionCount, percentage } = calculateProgress(fields, values, passedFieldIds)
+
     return {
       ...state,
       fields,
+      passedFieldIds,
+      percentage,
+      questionCount,
       scrollIndex,
       scrollTo,
       isScrollNextDisabled: false,
@@ -309,6 +326,7 @@ export const StoreContext = createStoreContext<IState>({
   variables: {},
   percentage: 0,
   questionCount: 0,
+  passedFieldIds: [],
   locale: 'en',
   theme: {}
 })

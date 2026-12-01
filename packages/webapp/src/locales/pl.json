@@ -35,6 +35,10 @@
     "pt-br": {
       "original": "Português (Brasil)",
       "translated": "portugalski (Brazylia)"
+    },
+    "es": {
+      "original": "Español",
+      "translated": "Hiszpański"
     }
   },
   "timezones": {
@@ -842,6 +846,7 @@
       "subHeadline": "Udostępnij formularz online, aby dotrzeć do szerszej publiczności.",
       "inbox": "Skrzynka odbiorcza",
       "spam": "Spam",
+      "archive": "Archiwum",
       "view": "Zobacz",
       "downloadCSV": "Pobierz CSV",
       "maximize": "Maksymalizuj tabelę",
@@ -1136,6 +1141,11 @@
           "placeholder": "Wprowadź tutaj URL przekierowania, np. https://example.com",
           "invalidUrl": "URL przekierowania jest nieprawidłowy"
         },
+        "pseudonymId": {
+          "headline": "Identyfikatory pseudonimowe",
+          "subHeadline": "Generuj unikalny identyfikator odpowiedzi i wyświetlaj go po przesłaniu.",
+          "column": "Identyfikator odpowiedzi"
+        },
         "progressBar": {
           "headline": "Pasek postępu",
           "subHeadline": "Możesz łatwo poinformować respondentów, jak blisko są ukończenia formularza."
@@ -1175,6 +1185,10 @@
           "times": "razy",
           "inEvery": "w każdym"
         },
+        "displayIpAddress": {
+          "headline": "Pokazuj adresy IP respondentów",
+          "subHeadline": "Pokazuje adres IP każdego respondenta w tabeli zgłoszeń, eksportach CSV i webhookach."
+        },
         "quotaLimit": {
           "headline": "Ogranicz liczbę zgłoszeń",
           "subHeadline": "Pozwala to ustawić określoną całkowitą liczbę dozwolonych zgłoszeń dla Twojego formularza.",
@@ -1208,6 +1222,25 @@
         "respondent": {
           "headline": "Powiadomienia e-mail dla respondentów",
           "subHeadline": "Wyślij spersonalizowaną wiadomość tekstową do respondentów po przesłaniu formularza."
+        },
+        "recipients": {
+          "headline": "Dodatkowi odbiorcy",
+          "subHeadline": "Wysyłaj odpowiedzi także na te adresy, nawet jeśli nie mają konta HeyForm. Jeden adres w wierszu, maksymalnie {{max}}.",
+          "placeholder": "name@example.com",
+          "invalid": "{{email}} nie jest prawidłowym adresem e-mail",
+          "tooMany": "Dodaj maksymalnie {{max}} odbiorców"
+        },
+        "replyToRespondent": {
+          "headline": "Odpowiadaj respondentowi",
+          "subHeadline": "Odpowiedzi na wiadomość z powiadomieniem trafiają na adres podany przez respondenta w pierwszej prawidłowej odpowiedzi e-mail."
+        },
+        "subjectRespondent": {
+          "headline": "Respondent w temacie",
+          "subHeadline": "Dodaje imię i nazwisko respondenta (pierwsza odpowiedź typu imię i nazwisko lub krótki tekst) do tematu wiadomości."
+        },
+        "skipOwner": {
+          "headline": "Nie wysyłaj do mnie",
+          "subHeadline": "Pomija Twoją kopię, gdy ustawiono dodatkowych odbiorców. Jeśli ich nie ma, nadal otrzymasz wiadomość."
         }
       },
       "protection": {
@@ -1254,6 +1287,7 @@
         "website": "Strona internetowa",
         "inputTable": "Tabela wejściowa",
         "submitDate": "Data zgłoszenia",
+        "ipAddress": "Adres IP",
         "hiddenFields": "Ukryte pola",
         "contactInfo": "Informacje kontaktowe",
         "choices": "Wybory",
@@ -1272,6 +1306,10 @@
       "sidebar": {
         "questions": "Pytania",
         "addQuestion": "Dodaj pytanie",
+        "collapseQuestions": "Zwiń pytania",
+        "expandQuestions": "Rozwiń pytania",
+        "hideSettings": "Ukryj panel ustawień",
+        "showSettings": "Pokaż panel ustawień",
         "endings": "Zakończenia",
         "addEndingTip": "Dodaj nowe zakończenie. Możesz stworzyć wiele zakończeń i wdrożyć logikę, aby określić, które z nich zobaczą ludzie."
       },
@@ -1302,6 +1340,9 @@
         "defaultCountry": "Domyślny kraj",
         "buttonText": "Tekst przycisku",
         "redirect": "Przekierowanie po zakończeniu",
+        "discardSubmission": "Nie zapisuj odpowiedzi",
+        "discardSubmissionDescription": "Odpowiedzi kończące się tutaj nie są zapisywane. Powiadomienia, webhooki i integracje nie są uruchamiane, a odpowiedzi nie wliczają się do limitu.",
+        "discardSubmissionFirstEnding": "To pierwsze zakończenie, więc każda ścieżka, która nie przechodzi do innego zakończenia, również kończy się tutaj i nie jest zapisywana.",
         "shape": "Kształt",
         "star": "Gwiazda",
         "heart": "Serce",

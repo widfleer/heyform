@@ -5,7 +5,11 @@ import { helper, pickValidValues } from '@heyform-inc/utils'
 import { FormModel, UserModel } from '@model'
 import { Args, Mutation, Resolver } from '@nestjs/graphql'
 import { FormService } from '@service'
-import { normalizeTranslationLanguages, passwordHash } from '@utils'
+import {
+  normalizeNotificationRecipients,
+  normalizeTranslationLanguages,
+  passwordHash
+} from '@utils'
 
 @Resolver()
 @Auth()
@@ -30,11 +34,13 @@ export class UpdateFormResolver {
       ['timeLimit', 'settings.timeLimit'],
       ['captchaKind', 'settings.captchaKind'],
       ['filterSpam', 'settings.filterSpam'],
+      ['generatePseudonymId', 'settings.generatePseudonymId'],
       ['enableQuotaLimit', 'settings.enableQuotaLimit'],
       ['quotaLimit', 'settings.quotaLimit'],
       ['enableIpLimit', 'settings.enableIpLimit'],
       ['ipLimitCount', 'settings.ipLimitCount'],
       ['ipLimitTime', 'settings.ipLimitTime'],
+      ['displayIpAddress', 'settings.displayIpAddress'],
       ['enableProgress', 'settings.enableProgress'],
       ['enableQuestionList', 'settings.enableQuestionList'],
       ['enableNavigationArrows', 'settings.enableNavigationArrows'],
@@ -46,11 +52,21 @@ export class UpdateFormResolver {
       ['closedFormDescription', 'settings.closedFormDescription'],
       ['allowArchive', 'settings.allowArchive'],
       ['requirePassword', 'settings.requirePassword'],
-      ['enableEmailNotification', 'settings.enableEmailNotification']
+      ['enableEmailNotification', 'settings.enableEmailNotification'],
+      ['notificationReplyToRespondent', 'settings.notificationReplyToRespondent'],
+      ['notificationSubjectRespondent', 'settings.notificationSubjectRespondent'],
+      ['notificationSkipOwner', 'settings.notificationSkipOwner']
     ])
 
     if (helper.isValid(input.password)) {
       updates['settings.password'] = await passwordHash(input.password!, BCRYPT_SALT)
+    }
+
+    // `pickValidValues` drops empty arrays, but an empty list must clear the recipients.
+    if (input.notificationRecipients !== undefined) {
+      updates['settings.notificationRecipients'] = normalizeNotificationRecipients(
+        input.notificationRecipients
+      )
     }
 
     if (helper.isTrue(input.redirectOnCompletion)) {

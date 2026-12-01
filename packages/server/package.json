@@ -16,6 +16,7 @@
     "start": "node ./scripts/start.js",
     "type-check": "tsc --pretty --noEmit",
     "test": "pnpm run test:e2e",
+    "test:cov": "pnpm dlx c8@10.1.3 --all --src src --include 'src/**/*.ts' --exclude '**/*.d.ts' --reporter=text-summary --reporter=json-summary --reporter=html ts-node --transpile-only -r tsconfig-paths/register test/run-unit.ts",
     "test:unit": "ts-node --transpile-only -r tsconfig-paths/register test/run-unit.ts",
     "test:e2e": "ts-node --transpile-only -r tsconfig-paths/register test/e2e/run.ts",
     "test:e2e:docker": "node test/e2e/scripts/run-with-docker.js",

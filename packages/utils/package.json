@@ -14,6 +14,7 @@
   "scripts": {
     "build": "tsup",
     "test": "vitest",
+    "test:cov": "vitest run --coverage --coverage.reporter=text-summary --coverage.reporter=json-summary --coverage.reporter=html",
     "cov": "vitest run --coverage",
     "clean": "rimraf dist",
     "prebuild": "npm run clean"
